@@ -58,15 +58,17 @@
       <version>5.10.2</version>
       <scope>test</scope>
     </dependency>
+    <!-- 运行时需要:FlywayAutoConfiguration 在启动时执行 db/migration 迁移(test scope 会导致
+         spring.flyway.enabled 静默失效——类路径无 Flyway 时自动配置根本不激活)。 -->
     <dependency>
       <groupId>ch.qos.logback</groupId>
       <artifactId>logback-classic</artifactId>
-      <scope>test</scope>
+      <scope>runtime</scope>
     </dependency>
     <dependency>
       <groupId>org.flywaydb</groupId>
       <artifactId>flyway-core</artifactId>
-      <scope>test</scope>
+      <scope>runtime</scope>
     </dependency>
     <dependency>
       <groupId>org.postgresql</groupId>
