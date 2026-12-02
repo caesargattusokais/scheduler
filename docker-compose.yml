@@ -1,0 +1,33 @@
+# 本地调度器栈:server / worker / web 三个容器,DB 复用宿主机上已运行的 pg-db(postgres:16)。
+# 前置:mvn -q package -DskipTests(两个 jar 由宿主机构建);启动:docker compose up -d --build
+services:
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile.server
+    ports:
+      - "18080:8080"   # 避开宿主机 8080(wf-app 占用)
+    environment:
+      DB_URL: jdbc:postgresql://host.docker.internal:5432/scheduler
+      DB_USER: scheduler
+      DB_PASSWORD: scheduler
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    ports:
+      - "18081:8081"
+    environment:
+      DB_URL: jdbc:postgresql://host.docker.internal:5432/scheduler
+      DB_USER: scheduler
+      DB_PASSWORD: scheduler
+    depends_on:
+      - server
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    ports:
+      - "5173:80"
+    depends_on:
+      - server

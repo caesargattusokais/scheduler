@@ -98,6 +98,20 @@
           </systemPropertyVariables>
         </configuration>
       </plugin>
+      <!-- repackage 产出可执行 fat jar:docker 镜像与 java -jar 都依赖它;
+           同时让 `mvn spring-boot:run` 前缀可用(此前插件未声明,须全限定坐标)。 -->
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+        <version>${spring-boot.version}</version>
+        <executions>
+          <execution>
+            <goals>
+              <goal>repackage</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
     </plugins>
   </build>
 </project>

@@ -1,0 +1,7 @@
+# 构建方式:先在宿主机 `mvn -q package -DskipTests`,再 docker compose up --build
+# (多阶段在容器内全量构建首次要拉全部依赖,本地构建更快;jar 由宿主机构建)
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+COPY scheduler-server/target/scheduler-server-*.jar /app/server.jar
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "/app/server.jar"]
