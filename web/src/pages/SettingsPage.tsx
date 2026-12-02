@@ -39,7 +39,7 @@ const KEY_DESC: Record<string, string> = {
   'worker.shutdown-grace-sec':
     'worker 优雅停机时等待在途分片执行完(排空)的上限(秒,worker 侧每拍热读)。停机流程:停新认领→等 inflight 归零'
     + '(最多等这么久)→ 把 last_seen 置极早 deregister,让在途分片立即被其它 worker 认领 → 停心跳。'
-    + '若 grace 到时仍在途未执行完,记警告并继续退出,剩余在途交给 server 活性机制(默认 60s 回收窗口)兜底二次认领。'
+    + '若 grace 到时仍在途未执行完,记警告并继续退出,剩余在途交给 server 活性机制(默认 30s 回收窗口)兜底二次认领。'
     + '对滚动发布:这是「给在途执行让渡时间」的预算,按最长单个 handler 时长设。',
   suspend:
     '全局暂停开关(所有 server 循环 + worker 认领环热读)。置 true:各 server 循环跳过执行、worker 停止新认领,但心跳照常、'
