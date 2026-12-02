@@ -1,7 +1,6 @@
 package dev.scheduler.server.web;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -14,11 +13,8 @@ import dev.scheduler.persistence.ShardRepository;
 import dev.scheduler.persistence.WorkerRepository;
 import dev.scheduler.server.security.CurrentOperator;
 import dev.scheduler.server.service.AuditRecorder;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -51,7 +47,11 @@ class ExecutionControllerAbandonWindowTest {
   }
 
   /** 放行后的防御性摘活必须把属主推离**配置**窗:窗 ≥ 600s 时,固定 600s 的回拨落回窗内 →
-   *  刚被摘活的 worker 立刻复活,与刚通过的活性门自相矛盾(门说死、摘活说活)。回拨量须随窗放大。 */
+   *  刚被摘活的 worker 立刻复活,与刚通过的活性门自相矛盾(门说死、摘活说活)。回拨量须随窗放大。
+   *
+   *  <p>加固:回拨锚点已下沉到 DB now()(仓储内 SQL 计算),调用方只传窗口秒数,不再传 JVM 时间戳。
+   *  故这里直接断言传给仓储的窗口值,彻底消除对挂钟/时区/执行时延的依赖(旧断言用 Instant.now() 算差值,
+   *  既测不到单一时钟纪律,还可能因 JVM 墙钟调整产生假红/假绿)。 */
   @Test void abandon_backdatesOwnerOutsideConfiguredWindow() {
     ExecutionRepository executions = mock(ExecutionRepository.class);
     ShardRepository shards = mock(ShardRepository.class);
@@ -67,10 +67,7 @@ class ExecutionControllerAbandonWindowTest {
 
     c.abandon(7L);
 
-    ArgumentCaptor<Instant> markedAt = ArgumentCaptor.forClass(Instant.class);
-    verify(workers).markOffline(eq("w"), markedAt.capture());
-    long backdated = Duration.between(markedAt.getValue(), Instant.now()).getSeconds();
-    assertTrue(backdated > 600,
-        "摘活回拨须严格超出配置窗(600s),否则 worker 立刻复活;实际回拨 " + backdated + "s");
+    // 断言:调用方把配置窗原样交给 DB 侧回拨(GREATEST(600, 2×600)=1200 由 SQL 算),不再传 JVM 时间戳。
+    verify(workers).markOfflineBackdated(eq("w"), eq(600));
   }
 }

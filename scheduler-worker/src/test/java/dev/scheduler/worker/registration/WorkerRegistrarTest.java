@@ -31,6 +31,9 @@ class WorkerRegistrarTest {
       rows.replaceAll(w -> w.id().equals(workerId)
           ? new WorkerRegistration(w.id(), w.refs(), at, w.status()) : w);
     }
+    @Override public void markOfflineBackdated(String workerId, int staleAfterSeconds) {
+      throw new UnsupportedOperationException("server-side force-abandon only; not used by worker");
+    }
   }
 
   @Test

@@ -55,6 +55,31 @@ class JdbcWorkerRepositoryTest extends AbstractPostgresTest {
     assertEquals(List.of("recent"), jdbc.queryForList("SELECT id FROM worker", String.class));
   }
 
+  /** Task4:强制放弃的防御性摘活锚 DB 时钟(与 isAlive 读侧同源),回拨量 = GREATEST(600, 2×窗)。
+   *  窗 30s → GREATEST(600,60)=600s:last_seen 落在 now()-600s 附近,严格超出 30s 存活视界。 */
+  @Test
+  void markOfflineBackdated_usesDbClockAndConfiguredWindow() {
+    jdbc.update("INSERT INTO worker (id, refs, last_seen, status) VALUES ('w1','', now(), 'ALIVE')");
+    repo.markOfflineBackdated("w1", 30);
+    double age = jdbc.queryForObject(
+        "SELECT EXTRACT(EPOCH FROM (now() - last_seen)) FROM worker WHERE id='w1'", Double.class);
+    assertTrue(age > 590 && age < 610,
+        "回拨量应 ≈ GREATEST(600, 2×30)=600s(DB 时钟),实际 " + age + "s");
+    assertTrue(!repo.isAlive("w1", 30), "摘活后立即离开 30s 存活视界");
+  }
+
+  /** Task4:窗被调大到 ≥600s 时回拨随之放大(2×窗),否则固定 600s 会落回窗内 → 属主立刻复活。 */
+  @Test
+  void markOfflineBackdated_scalesWithLargeWindow() {
+    jdbc.update("INSERT INTO worker (id, refs, last_seen, status) VALUES ('w1','', now(), 'ALIVE')");
+    repo.markOfflineBackdated("w1", 600);
+    double age = jdbc.queryForObject(
+        "SELECT EXTRACT(EPOCH FROM (now() - last_seen)) FROM worker WHERE id='w1'", Double.class);
+    assertTrue(age > 1190 && age < 1210,
+        "回拨量应 ≈ GREATEST(600, 2×600)=1200s,实际 " + age + "s");
+    assertTrue(!repo.isAlive("w1", 600), "摘活后立即离开 600s 存活视界");
+  }
+
   /** E2-B:isAlive 锚 DB 时钟(now()-窗),非 JVM — abandon 安全前门须与 stuck 判定同源,防双跑。 */
   @Test
   void isAlive_judgesByDbClockFreshness() {

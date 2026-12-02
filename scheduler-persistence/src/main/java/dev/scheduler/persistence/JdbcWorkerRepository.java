@@ -41,6 +41,16 @@ public class JdbcWorkerRepository implements WorkerRepository {
   }
 
   @Override
+  public void markOfflineBackdated(String workerId, int staleAfterSeconds) {
+    // 单一时钟:写侧 now() 与读侧 isAlive 的 now() 同源,不受 JVM/DB 偏斜影响。
+    // 回拨量 GREATEST(600, 2×stale):下限 600s 保持「极早」语义,窗被调大(≥600s)时随之放大,
+    // 否则极早时间戳落回窗内 → 刚判死的属主立刻复活,与刚通过的活性门自相矛盾。
+    jdbc.update("UPDATE worker SET last_seen = now() - make_interval(secs => GREATEST(?, 2 * ?::double precision))"
+            + " WHERE id = ?",
+        (double) 600L, (double) staleAfterSeconds, workerId);
+  }
+
+  @Override
   public List<WorkerRegistration> findAllAlive(Instant lastSeenAtLeast) {
     return jdbc.query("SELECT id, refs, last_seen, status FROM worker "
         + "WHERE status='ALIVE' AND last_seen >= ?", MAP, java.sql.Timestamp.from(lastSeenAtLeast));
