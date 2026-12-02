@@ -98,9 +98,10 @@ public enum FailureOutcome { REQUEUED, DEAD_LETTER }
 
 ### 6.1 决策派生(lazy gauge,`Beans.java` 新增一个 `MeterBinder` bean,读 `ReconcileDecisionRepository` + `ShardRepository`)
 
-- `scheduler_reconcile_reclaimed_1h` — 近 1h `phase IN (timeout_reclaim, orphan_reclaim)` 计数。
 - `scheduler_reconcile_timeout_reclaimed_1h` — 近 1h `timeout_reclaim` 计数。
-- `scheduler_reconcile_orphan_reclaimed_1h` — 近 1h `orphan_reclaim` 计数。
+- `scheduler_reconcile_orphan_reclaim_1h` — 近 1h `orphan_reclaim` 计数。
+
+> 聚合回收总数 `scheduler_reconcile_reclaimed_1h` (= `timeout_reclaimed + orphan_reclaimed`) **不单独导出**:它是两项之和,由 PromQL 直接相加即可,避免冗余 gauge。控制台对账卡数因此为 15(不是 16)。
 - `scheduler_reconcile_aggregated_1h` — 近 1h `parent_aggregate` 计数。
 - `scheduler_reconcile_near_miss_1h` — 近 1h `near_miss` 计数。
 - `scheduler_reconcile_backlog` — `countReclaimableRunning(null, stale)`。

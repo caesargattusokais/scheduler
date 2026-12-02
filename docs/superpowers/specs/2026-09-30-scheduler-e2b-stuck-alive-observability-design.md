@@ -84,7 +84,7 @@ AND EXISTS (SELECT 1 FROM worker w
 
 1. load 分片;守卫 `status=RUNNING` 且 `worker_id` 非空;
 2. **安全前门**:查属主是否仍 ALIVE——**是则 409 拒绝**(`Conflict`,金融消息「worker 仍 ALIVE:请先停掉该 worker 再放弃」),强制「先停 worker,再放弃」两步序;
-3. 防御性 `markOffline(workerId, now - 600s)`(把属主拨出 ALIVE 视图,即便守卫已过仍兜底);
+3. 防御性 `markOffline(workerId, backdateSeconds)`(把属主拨出 ALIVE 视图,即便守卫已过仍兜底)。回拨量取 `max(600s, 2×staleAfterSeconds)`:下限 600s 保持"久远到不会立刻复归"的语义,窗被调大(≥600s)时须随窗放大,否则这个极早时间戳落回窗内 → 刚判死的属主立刻复活,与刚通过的活性门自相矛盾。锚点由 DB `now()` 计算(与读侧 `isAlive` 单一时钟,避免 JVM/DB 偏斜),SQL 形如 `last_seen = now() - make_interval(secs => GREATEST(600, 2×stale))`;
 4. `markStatus(RUNNING → FAILED, "operator force-abandon")`——用非 attempt 守卫的恢复者 CAS(同 Reconciler 语义);
 5. `requeueShard`(FAILED → DUE,attempt 归 0,next_retry_at 清,replay_count++)→ 换干净 attempt 交新 claim;
 6. 审计 `auditor.record(current, "shard.force-abandon", TargetType.SHARD, ...)`;
