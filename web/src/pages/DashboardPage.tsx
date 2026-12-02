@@ -1,20 +1,22 @@
 // web/src/pages/DashboardPage.tsx
-// green-bento 仪表盘 landing:概览统计 + 最近执行 + 活跃告警,各格独立卡片,失败格互不拖垮。
+// bento v2 仪表盘:渐变 hero 横幅 + Ticker 数字滚动统计格 + 最近执行 + 快捷格。
+// 各数据源独立加载,失败格互不拖垮。
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Activity, AlertTriangle, Bell, Gauge, ListChecks, PlayCircle, RefreshCw, Workflow,
+  Activity, AlertTriangle, ArrowRight, Bell, Gauge, ListChecks, PlayCircle,
+  RefreshCw, Workflow,
 } from 'lucide-react';
 import {
   fetchMetrics, listAlertEpisodes, listExecutions, listTasks, getReconcileBacklog,
 } from '../api/client';
 import type { AlertEpisodeView, Execution, ParsedMetric, ReclaimableShard, Task } from '../api/types';
 import StatusBadge from '../components/StatusBadge';
+import { EmptyState, SkeletonRows, Ticker } from '../components/ui';
 
 interface Stat {
   label: string;
   value: number | null;
-  unit?: string;
   icon: typeof Activity;
   to: string;
   hint?: string;
@@ -55,56 +57,67 @@ export default function DashboardPage() {
   ];
 
   const dagRuns = gauge('scheduler_dag_runs_active');
+  const failed1h = gauge('scheduler_execution_failed_1h');
+  const completed1h = gauge('scheduler_execution_completed_1h');
 
   return (
     <>
-      <div className="page-head">
+      {/* hero 横幅:品牌渐变 + 关键一句话指标 */}
+      <div className="hero-band mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="page-title">概览</h1>
-          <p className="page-sub">调度健康度一览 · 每 15s 自动刷新</p>
+          <h1 className="text-xl font-semibold tracking-tight">调度概览</h1>
+          <p className="mt-1 text-sm text-white/70">
+            近 1 小时完成 <span className="font-semibold text-white tabular-nums">{completed1h ?? '--'}</span>
+            · 失败 <span className={`font-semibold tabular-nums ${failed1h ? 'text-amber-300' : 'text-white'}`}>{failed1h ?? '--'}</span>
+            · 每 15s 自动刷新
+          </p>
         </div>
-        <button className="btn-secondary" type="button" onClick={() => void load()} disabled={refreshing}>
+        <button className="btn-secondary border-white/20 bg-white/10 text-white hover:bg-white/20" type="button"
+          onClick={() => void load()} disabled={refreshing}>
           <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
           刷新
         </button>
       </div>
 
-      {/* bento 第一行:四个统计格 */}
+      {/* bento 第一行:四个统计格(Ticker 滚动数字) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map((s) => (
-          <Link key={s.label} to={s.to} className="metric-card card-hover block">
+          <Link key={s.label} to={s.to} className="metric-card block">
             <div className="flex items-start justify-between">
               <span className="text-sm font-medium text-slate-500">{s.label}</span>
               <span className="metric-icon"><s.icon size={17} /></span>
             </div>
-            <div className="metric-value">{s.value ?? '--'}</div>
-            <div className="mt-1 text-xs text-slate-400">{s.hint}</div>
+            <div className="metric-value"><Ticker value={s.value} /></div>
+            <div className="mt-1.5 text-xs text-slate-400">{s.hint}</div>
           </Link>
         ))}
       </div>
 
-      {/* bento 第二行:最近执行(宽) + DAG 活跃 + 通知 */}
+      {/* bento 第二行:最近执行(宽) + 侧栏快捷格 */}
       <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-[7fr_3fr]">
         <div className="card card-pad">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
               <Activity size={15} className="text-accent" /> 最近执行
             </h2>
-            <Link to="/executions" className="text-xs font-medium text-accent hover:underline">全部执行 →</Link>
+            <Link to="/executions" className="flex items-center gap-1 text-xs font-medium text-accent hover:underline">
+              全部执行 <ArrowRight size={12} />
+            </Link>
           </div>
           {recent === null ? (
-            <p className="py-6 text-center text-sm text-slate-400">执行数据加载失败</p>
+            <table className="table">
+              <thead><tr><th>ID</th><th>任务</th><th>状态</th><th>触发</th><th>开始</th></tr></thead>
+              <SkeletonRows rows={4} />
+            </table>
           ) : recent.length === 0 ? (
-            <p className="py-6 text-center text-sm text-slate-400">还没有执行记录</p>
+            <EmptyState icon={Activity} title="还没有执行记录" sub="创建任务并触发后,这里会出现最近的执行流水" />
           ) : (
             <table className="table">
-              <thead>
-                <tr><th>ID</th><th>任务</th><th>状态</th><th>触发</th><th>开始</th></tr>
-              </thead>
+              <thead><tr><th>ID</th><th>任务</th><th>状态</th><th>触发</th><th>开始</th></tr></thead>
               <tbody>
                 {recent.map((e) => (
                   <tr key={e.id}>
-                    <td className="num">#{e.id}</td>
+                    <td className="num font-medium text-slate-800">#{e.id}</td>
                     <td className="font-medium text-slate-800">任务 #{e.taskId}</td>
                     <td><StatusBadge status={e.status} /></td>
                     <td className="text-slate-500">attempt {e.attempt}</td>
@@ -117,15 +130,15 @@ export default function DashboardPage() {
         </div>
 
         <div className="flex flex-col gap-4">
-          <Link to="/dags" className="metric-card card-hover block">
+          <Link to="/dags" className="metric-card block">
             <div className="flex items-start justify-between">
               <span className="text-sm font-medium text-slate-500">活跃 DAG 批次</span>
               <span className="metric-icon"><Workflow size={17} /></span>
             </div>
-            <div className="metric-value">{dagRuns ?? '--'}</div>
-            <div className="mt-1 text-xs text-slate-400">PENDING 中的批次</div>
+            <div className="metric-value"><Ticker value={dagRuns} /></div>
+            <div className="mt-1.5 text-xs text-slate-400">PENDING 中的批次</div>
           </Link>
-          <Link to="/notifications" className="metric-card card-hover block">
+          <Link to="/notifications" className="metric-card block">
             <div className="flex items-start justify-between">
               <span className="text-sm font-medium text-slate-500">通知订阅</span>
               <span className="metric-icon"><Bell size={17} /></span>
@@ -135,7 +148,7 @@ export default function DashboardPage() {
               webhook 投递与历史
             </div>
           </Link>
-          <Link to="/metrics" className="metric-card card-hover block">
+          <Link to="/metrics" className="metric-card block">
             <div className="flex items-start justify-between">
               <span className="text-sm font-medium text-slate-500">系统指标</span>
               <span className="metric-icon"><Gauge size={17} /></span>

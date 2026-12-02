@@ -4,6 +4,8 @@ import { useInterval } from '../lib/useInterval';
 import { Execution, ExecutionDetail, Task } from '../api/types';
 import StatusBadge from '../components/StatusBadge';
 import Pager from '../components/Pager';
+import { RotateCw } from 'lucide-react';
+import { PageHeader } from '../components/ui';
 
 const PAGE_SIZE = 10;
 const STATUSES = ['DUE', 'RUNNING', 'SUCCESS', 'FAILED', 'ORPHANED', 'CANCELED'];
@@ -97,13 +99,8 @@ export default function ExecutionsPage() {
 
   return (
     <div>
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">执行</h1>
-          <p className="page-sub">按任务 / 状态 / 时间窗检索执行记录</p>
-        </div>
-        {rows.length > 0 && <div className="text-sm text-slate-500">显示 {offset + 1}–{offset + rows.length}</div>}
-      </div>
+      <PageHeader icon={RotateCw} title="执行" sub="按任务 / 状态 / 时间窗检索执行记录"
+        actions={rows.length > 0 ? <span className="text-sm text-slate-500">显示 {offset + 1}–{offset + rows.length}</span> : undefined} />
 
       {err && <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{err}</div>}
 

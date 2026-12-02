@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { fetchMetrics, getExecutionSlo } from '../api/client';
 import type { ExecutionSlo, ParsedMetric } from '../api/types';
 import { useInterval } from '../lib/useInterval';
+import { Gauge } from 'lucide-react';
+import { PageHeader } from '../components/ui';
 
 /** 每卡聚合规则:计数类取系列和(DLQ/活跃),最老队龄取最大值。 */
 interface CardDef { key: string; label: string; unit?: string; agg: 'sum' | 'max' | 'raw'; nice?: (v: number) => string; }
@@ -79,12 +81,7 @@ export default function MetricsPage() {
 
   return (
     <div>
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">指标</h1>
-          <p className="page-sub">15 个运维 + SLI gauge · 每 5s 刷新（数据源 /actuator/prometheus）+ 执行 SLO 快照（/api/v1/metrics/executions）</p>
-        </div>
-      </div>
+      <PageHeader icon={Gauge} title="指标" sub="15 个运维 + SLI gauge · 每 5s 刷新（数据源 /actuator/prometheus）+ 执行 SLO 快照（/api/v1/metrics/executions）" />
 
       {err && <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{err}</div>}
 

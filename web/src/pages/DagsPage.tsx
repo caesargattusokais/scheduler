@@ -3,6 +3,8 @@ import { cancelRun, createDag, getDag, getRunDetail, listDagRuns, listDags, list
 import type { CreateDagRequest, Dag, DagDetail, DagRun, NodeDetail, RunDetail, Task } from '../api/types';
 import { useInterval } from '../lib/useInterval';
 import Pager from '../components/Pager';
+import { Workflow } from 'lucide-react';
+import { PageHeader } from '../components/ui';
 
 const TERMINAL = new Set(['SUCCESS', 'FAILED', 'CANCELED', 'SKIPPED']);
 const RUNS_PAGE = 10;
@@ -268,16 +270,13 @@ export default function DagsPage() {
 
   return (
     <div>
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">工作流 (DAG)</h1>
-          <p className="page-sub">一个批次 = 一次运行本工作流;节点按依赖顺序依次执行,前一步成功才轮到下一步</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button className="btn-primary" disabled={selected == null} onClick={onTrigger}>手动触发一次</button>
-          <button className="btn-secondary" onClick={openBuilder}>新建工作流</button>
-        </div>
-      </div>
+      <PageHeader icon={Workflow} title="工作流 (DAG)" sub="一个批次 = 一次运行本工作流;节点按依赖顺序依次执行,前一步成功才轮到下一步"
+        actions={
+          <div className="flex items-center gap-2">
+            <button className="btn-primary" disabled={selected == null} onClick={onTrigger}>手动触发一次</button>
+            <button className="btn-secondary" onClick={openBuilder}>新建工作流</button>
+          </div>
+        } />
 
       {err && <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{err}</div>}
 

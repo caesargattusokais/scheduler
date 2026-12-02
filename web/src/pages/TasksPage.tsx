@@ -6,6 +6,8 @@ import type { CreateTaskRequest, Task } from '../api/types';
 import CronEditor from '../components/CronEditor';
 import Pager from '../components/Pager';
 import { useInterval } from '../lib/useInterval';
+import { LayoutGrid } from 'lucide-react';
+import { PageHeader } from '../components/ui';
 
 const PAGE_SIZE = 10;
 
@@ -108,15 +110,8 @@ export default function TasksPage() {
 
   return (
     <div>
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">任务</h1>
-          <p className="page-sub">任务定义、手动触发与单任务重跑</p>
-        </div>
-        {total > 0 && (
-          <div className="text-sm text-slate-500">共 {total} 个任务</div>
-        )}
-      </div>
+      <PageHeader icon={LayoutGrid} title="任务" sub="任务定义、手动触发与单任务重跑"
+        actions={total > 0 ? <span className="text-sm text-slate-500">共 {total} 个任务</span> : undefined} />
 
       {err && <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{err}</div>}
 

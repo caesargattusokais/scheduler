@@ -2,6 +2,8 @@
 import { Fragment, useEffect, useState } from 'react';
 import { deactivateOperator, listOperators, listSessions, revokeSessions, setPassword, upsertOperator } from '../api/client';
 import { ActiveSession, OperatorEntry } from '../api/types';
+import { Users } from 'lucide-react';
+import { PageHeader } from '../components/ui';
 
 const ROLE_OPTS = ['OPERATOR', 'ADMIN'] as const;
 
@@ -75,12 +77,7 @@ export default function OperatorsPage({ currentName }: { currentName: string }) 
 
   return (
     <div>
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">操作者</h1>
-          <p className="page-sub">写端授权的白名单与角色目录(OPERATOR 可执行常规写,ADMIN 专属敏感写端;整体仅 ADMIN 可管理)</p>
-        </div>
-      </div>
+      <PageHeader icon={Users} title="操作者" sub="写端授权的白名单与角色目录(OPERATOR 可执行常规写,ADMIN 专属敏感写端;整体仅 ADMIN 可管理)" />
 
       {notice && <div className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{notice}</div>}
       {err && <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{err}</div>}

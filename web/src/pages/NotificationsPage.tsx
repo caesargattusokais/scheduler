@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react';
 import MultiSelect from '../components/MultiSelect';
 import Pager from '../components/Pager';
+import { Bell } from 'lucide-react';
+import { PageHeader } from '../components/ui';
 import {
   createWebhook, deleteWebhook, listDags, listNotifications, listTasks, listWebhooks, updateWebhook,
 } from '../api/client';
@@ -122,12 +124,7 @@ export default function NotificationsPage() {
 
   return (
     <div>
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">通知</h1>
-          <p className="page-sub">webhook 订阅(ADMIN 管理,DB 存储取代配置文件)与出站通知投递历史(PENDING/SENT/FAILED + 退避重试)</p>
-        </div>
-      </div>
+      <PageHeader icon={Bell} title="通知" sub="webhook 订阅(ADMIN 管理,DB 存储取代配置文件)与出站通知投递历史(PENDING/SENT/FAILED + 退避重试)" />
 
       {notice && <div className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{notice}</div>}
       {err && <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{err}</div>}
