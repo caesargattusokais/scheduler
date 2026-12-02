@@ -33,6 +33,7 @@ import dev.scheduler.persistence.WorkerRepository;
 import dev.scheduler.server.dag.DagEngine;
 import dev.scheduler.server.leader.AdvisoryLockLeaderElection;
 import dev.scheduler.server.leader.LeaderElection;
+import dev.scheduler.server.leader.LeaderHealthIndicator;
 import dev.scheduler.server.reconcile.ReconcileTelemetry;
 import dev.scheduler.server.reconcile.Reconciler;
 import dev.scheduler.server.service.AlertEngine;
@@ -195,6 +196,21 @@ public class Beans {
   @Bean(destroyMethod = "close")
   LeaderElection leaderElection(JdbcTemplate jdbc) {
     return new AdvisoryLockLeaderElection(jdbc);
+  }
+
+  /** 选主状态接入健康探针:唯一 DEGRADED(曾持锁后失锁)报 DOWN,LEADER/FOLLOWER 均 UP。
+   *  这样 HA 集群中健康的 follower 不会被探针误杀,而失锁停摆能被监控发现(默认 health 端点不含 stale)。 */
+  @Bean
+  LeaderHealthIndicator leaderHealthIndicator(LeaderElection leader) {
+    return new LeaderHealthIndicator(leader);
+  }
+
+  /** 选主状态 gauge(0=FOLLOWER / 1=LEADER / 2=DEGRADED),供 PromQL 告警如
+   *  {@code scheduler_leader_state == 2}。与 HealthIndicator 同源,避免两处口径漂移。 */
+  @Bean
+  MeterBinder leaderMetrics(LeaderElection leader) {
+    return registry -> Gauge.builder("scheduler_leader_state",
+        () -> leader.state().ordinal()).register(registry);
   }
 
   @Bean

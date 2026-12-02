@@ -26,6 +26,10 @@ public class AdvisoryLockLeaderElection implements LeaderElection {
   private Connection lockConnection; // close() 会置空以支持可重入;probe 以局部引用读取防并发改写
   private final ScheduledExecutorService heartbeat;
   private volatile boolean leader;
+  // 观测三态:LEADER / FOLLOWER(正常待命,含未抢到锁与主动退位)/ DEGRADED(曾持锁后失锁,需重启)。
+  // 与 leader 布尔分离:isLeader 供调度门控,state 供健康探针——FALLOWER 不告警,DEGRADED 才 DOWN。
+  private volatile State state = State.FOLLOWER;
+  private volatile String degradedReason;
 
   public AdvisoryLockLeaderElection(JdbcTemplate jdbc) {
     this(jdbc, DEFAULT_HEARTBEAT_MS);
@@ -51,6 +55,7 @@ public class AdvisoryLockLeaderElection implements LeaderElection {
     if (acquired) {
       this.lockConnection = c;
       this.leader = true;
+      this.state = State.LEADER;
       log.info("node is leader (session advisory lock #{} held)", Long.toHexString(LOCK_KEY));
       this.heartbeat = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "leader-heartbeat");
@@ -86,11 +91,15 @@ public class AdvisoryLockLeaderElection implements LeaderElection {
   private void degrade(String reason) {
     if (!leader) return; // 已降级,幂等
     leader = false;
+    state = State.DEGRADED; // 与主动退位(FOLLOWER)区分:这是失锁,需告警/重启
+    degradedReason = reason;
     log.warn("leader lock lost ({}); degrading to follower and stopping scheduling", reason);
     if (heartbeat != null) heartbeat.shutdownNow();
   }
 
   @Override public boolean isLeader() { return leader; }
+  @Override public State state() { return state; }
+  @Override public String degradedReason() { return degradedReason; }
 
   @Override public void shutdown() { close(); }
 

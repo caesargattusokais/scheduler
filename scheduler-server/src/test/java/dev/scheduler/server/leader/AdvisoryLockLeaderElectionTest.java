@@ -1,6 +1,8 @@
 package dev.scheduler.server.leader;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
@@ -29,12 +31,16 @@ class AdvisoryLockLeaderElectionTest {
     try {
       // First instance wins the session advisory lock on its dedicated connection.
       assertTrue(first.isLeader());
+      assertEquals(LeaderElection.State.LEADER, first.state());
 
       // A second instance constructed while the first still holds the lock
       // must NOT become leader (single-leader invariant: no flip-flop).
       var second = new AdvisoryLockLeaderElection(jdbc);
       try {
         assertFalse(second.isLeader());
+        // 关键:未抢到锁的副本是正常 FOLLOWER,不是 DEGRADED——健康探针不应把它判 DOWN。
+        assertEquals(LeaderElection.State.FOLLOWER, second.state(),
+            "健康 follower 不能被误判为 degraded,否则编排探针会误杀副本");
       } finally {
         second.close();
       }
@@ -64,6 +70,10 @@ class AdvisoryLockLeaderElectionTest {
       }
       assertFalse(leader.isLeader(),
           "持锁连接断开后,心跳复检应把 leader 降级为 follower(停调度,防双主)");
+      // 观测面:失锁须报 DEGRADED(可被健康探针发现),且附原因;区别于正常 FOLLOWER。
+      assertEquals(LeaderElection.State.DEGRADED, leader.state(),
+          "失锁须报 DEGRADED 而非 FOLLOWER,否则监控无法发现控制面停摆");
+      assertNotNull(leader.degradedReason(), "降级须记录原因供运维定位");
     } finally {
       leader.close();
     }
