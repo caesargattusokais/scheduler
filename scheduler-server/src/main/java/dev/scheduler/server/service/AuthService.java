@@ -75,6 +75,38 @@ public class AuthService {
     return Optional.of(new LoginResult(name, token, expiresAt));
   }
 
+  /** 操作者名合法性:2–32 位字母/数字/下划线/点/连字符(自助注册入口的唯一格式约束)。 */
+  private static final java.util.regex.Pattern NAME_PATTERN = java.util.regex.Pattern.compile("^[A-Za-z0-9_.-]{2,32}$");
+
+  /**
+   * 自助注册:合法操作者名 + 通过口令策略 → 建 OPERATOR 角色活跃账号(首密即 BCrypt 直落,无强制改密标)
+   * → 复用 {@link #login(String, String)} 签发会话(含 auth.login 审计与退避复位)。
+   * 名字格式/口令策略违反 → IAE(调用方映射 400);名字已占用(含已停用账号,防复活绕过)→ IllegalStateException(调用方映射 409)。
+   * 注册前复查 lockedUntil:同名连续注册探测受登录退避同款节流。
+   */
+  public Optional<LoginResult> register(String name, String rawPassword) {
+    String trimmed = name == null ? "" : name.trim();
+    if (!NAME_PATTERN.matcher(trimmed).matches()) {
+      throw new IllegalArgumentException("operator name must be 2-32 chars of letters, digits, dot, dash or underscore");
+    }
+    auth.lockedUntil(trimmed).ifPresent(until -> {
+      throw new IllegalStateException("registration attempts locked (backoff) until " + until);
+    });
+    if (operators.roleOf(trimmed).isPresent()) {
+      auditor.record(trimmed, "access.denied", TargetType.NONE, 0L,
+          deniedMeta("/api/v1/auth/register", "operator name already taken"));
+      throw new IllegalStateException("operator name already taken");
+    }
+    policy.validate(rawPassword); // 长度 + 复杂度(含数字),文案供前端原样展示
+    operators.upsert(trimmed, dev.scheduler.core.OperatorRole.OPERATOR, true);
+    String hash = enc.encode(rawPassword);
+    operators.setPassword(trimmed, hash);
+    operators.pushPasswordHistory(trimmed, hash, 5); // 初密入历史:改密防重从第 1 密生效
+    operators.setMustChangePassword(trimmed, false);
+    auditor.record(trimmed, "auth.register", TargetType.NONE, 0L, Map.of("role", "OPERATOR"));
+    return login(trimmed, rawPassword); // 直接签发会话:注册即登录,少一次输入
+  }
+
   /**
    * 会话解析(由拦截器每请求调用):DB 时钟判 TTL 余量。
    * <ul>

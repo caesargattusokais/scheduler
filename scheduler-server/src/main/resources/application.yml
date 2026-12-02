@@ -29,6 +29,12 @@ scheduler:
   #       maxAttempts: 5
   #       backoffMs: 1000
 
+server:
+  # 透出 ResponseStatusException 的 reason 到错误体 message 字段(Spring Boot 3 默认 never 会剥掉,
+  # 前端 409/400 只能看到空壳 {"error":"Conflict"}),如注册重名/任务删除被 DAG 引用等业务文案。
+  error:
+    include-message: always
+
 management:
   prometheus:
     metrics:
