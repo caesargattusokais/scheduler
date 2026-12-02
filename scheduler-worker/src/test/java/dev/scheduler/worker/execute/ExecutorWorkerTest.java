@@ -590,7 +590,7 @@ class ExecutorWorkerTest extends AbstractExecutorWorkerTest {
       @Override public Clock withZone(ZoneId zone) { return this; }
     };
     WorkerRegistrar registrar =
-        new WorkerRegistrar(new JdbcWorkerRepository(jdbc), registry, "worker-a", dbNow);
+        new WorkerRegistrar(new JdbcWorkerRepository(jdbc), registry, "worker-a", dbNow, 1);
     // 先同步落一次心跳担保 worker 行 + 新鲜 last_seen 在 scanOnce 前已提交,消除首心跳与 `reconciler.stale=1`
     // 判活查询的写读竞争(否则扫描可能跑赢首心跳、误判失联而偶发失败,见 SDD ledger)。
     registrar.heartbeat();

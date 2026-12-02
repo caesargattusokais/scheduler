@@ -89,10 +89,12 @@ public class WorkerConfig {
         leaseSeconds, renewSeconds);
   }
 
+  /** 活性窗与 server 侧同源:读同一个属性键、同一默认 30,避免自清阈值与判死窗漂移。 */
   @Bean
   WorkerRegistrar workerRegistrar(WorkerRepository repo, HandlerRegistry registry,
-                                  String schedulerWorkerId, Clock clock) {
-    return new WorkerRegistrar(repo, registry, schedulerWorkerId, clock);
+                                  String schedulerWorkerId, Clock clock,
+                                  @Value("${scheduler.worker.stale-after-seconds:30}") int staleAfterSeconds) {
+    return new WorkerRegistrar(repo, registry, schedulerWorkerId, clock, staleAfterSeconds);
   }
 
   /** 启动即注册一次,随后按 interval 周期心跳。 */

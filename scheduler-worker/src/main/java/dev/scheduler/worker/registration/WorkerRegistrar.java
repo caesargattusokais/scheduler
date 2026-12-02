@@ -12,23 +12,29 @@ public class WorkerRegistrar {
   private final HandlerRegistry registry;
   private final String workerId;
   private final Clock clock;
+  private final int staleAfterSeconds;
 
-  public WorkerRegistrar(WorkerRepository repo, HandlerRegistry registry, String workerId, Clock clock) {
+  public WorkerRegistrar(WorkerRepository repo, HandlerRegistry registry, String workerId, Clock clock,
+                         int staleAfterSeconds) {
     this.repo = repo;
     this.registry = registry;
     this.workerId = workerId;
     this.clock = clock;
+    this.staleAfterSeconds = staleAfterSeconds;
+  }
+
+  /** 自清阈值 = max(60s, 2×staleAfter):既保留原有 60s 下限语义,又不再把调大的活性窗静默压回 60s。
+   *  读侧 findExpiredRunning 把「worker 行缺失」判为死,故清理阈值必须严格大于判死窗,否则行先被删、
+   *  孤儿提前回收。2× 因子给出与 server 侧 markOfflineBackdated 一致的余量。 */
+  public long purgeBackoffSeconds() {
+    return Math.max(60L, 2L * staleAfterSeconds);
   }
 
   public void heartbeat() {
     Instant now = clock.instant();
     repo.upsertHeartbeat(new WorkerRegistration(workerId, registry.refs(), now, "ALIVE"));
-    // 自清死行:存活判断全靠读时窗口(findAllAlive),故 last_seen 早于 60s 的必定非活,删之零误伤。
-    // 60s = 2× 读侧 LIVE_WINDOW(AvailableHandlerRefs) + 余量,活行(心跳 ≤10s)永不误删。
-    // ⚠ 已知边界:这个硬编码 60s 实际上封顶了活性窗——回收侧 findExpiredRunning 把「worker 行缺失」判为死,
-    //   故把 scheduler.worker.stale-after-seconds 调到 >60s 不会真的延长回收窗(行先被本清理删掉,孤儿提前被回收)。
-    //   调窗上限按 60s 计;要真正放开需让清理阈值随该属性放大。
-    repo.purgeStale(now.minusSeconds(60));
+    // 自清死行:存活判断全靠读时窗口(findAllAlive),清理阈值必须严格大于判死窗(见 purgeBackoffSeconds)。
+    repo.purgeStale(now.minusSeconds(purgeBackoffSeconds()));
   }
 
   /** 停机排空完成后调用:把 last_seen 置极早,本 worker 立即离开存活视界,在途分片立可他 worker 认领。幂等。 */
