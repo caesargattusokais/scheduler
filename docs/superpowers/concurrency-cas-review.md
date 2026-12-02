@@ -140,6 +140,9 @@ UPDATE worker SET last_seen = now() - make_interval(secs => GREATEST(?, 2 * ?::d
 
 ## 3. 已识别的边界与残余风险(诚实清单)
 
+> **深挖**:以下 6 项已逐项下钻至可达性、后果分层与修复建议,见 [`boundary-risks-deep-dive.md`](./boundary-risks-deep-dive.md)。
+> 其中三项结论有实质修正:①失锁降级是**控制面停摆、执行面继续**(worker 无 leader 门控),真正缺口是 leader 状态无可观测出口;③空归属行在正常代码路径**造不出来**;⑤60s 上限的精确公式是 `min(staleAfter, 60s)`。
+
 | 风险 | 严重度 | 说明 |
 |------|--------|------|
 | 失锁永久降级 | 运维级 | 网络抖动即停摆全部 server 循环,需人工重启。正确性换可用性的刻意选择 |
