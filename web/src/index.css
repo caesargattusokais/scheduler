@@ -1,13 +1,23 @@
 @import 'tailwindcss';
 
 /*
- * Scheduler 管理台设计系统。
- * 克制调色:中性 slate 底 + 单一 indigo 强调;语义色只留给状态徽章。
+ * Scheduler 管理台设计系统 — green bento。
+ * 参考 Fernly Project Dashboard(21st.dev/codeandchill):浅色暖底 + 单一绿色强调(#1d7347)+ bento 圆角卡片。
+ * 语义色只留给状态徽章;绿色是品牌色,蓝色是"运行中"语义色,二者不混用。
  */
+
+@theme {
+  /* 品牌绿(Fernly accent 系) */
+  --color-accent: #1d7347;        /* 主绿:按钮/激活态 */
+  --color-accent-strong: #175f3a; /* hover 深绿 */
+  --color-accent-soft: #e9f3ec;   /* 浅绿底:激活导航/表头 tint */
+  --color-accent-line: #cfe3d6;   /* 绿描边:聚焦环/分隔 */
+  --color-canvas: #f6f7f4;        /* 页面暖底(替代 slate-100 冷灰) */
+}
 
 @layer base {
   body {
-    @apply bg-slate-100 text-slate-800 antialiased;
+    @apply bg-canvas text-slate-800 antialiased;
     font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
   }
 }
@@ -15,66 +25,90 @@
 @layer components {
   /* 桌面外壳 */
   .shell { @apply flex min-h-screen; }
-  .sidebar { @apply w-56 shrink-0 border-r border-slate-200 bg-white; }
-  .sidebar-brand { @apply flex h-14 items-center gap-2 border-b border-slate-100 px-4 text-sm font-semibold text-slate-800; }
-  .sidebar-nav { @apply space-y-1 p-3; }
-  .sidebar-operator { @apply flex flex-col gap-1 border-t border-slate-100 p-3; }
-  .navlink {
-    @apply flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-slate-600 transition-colors;
-    &:hover { @apply bg-slate-50 text-slate-900; }
-    &.active { @apply bg-indigo-50 text-indigo-700; }
+  .sidebar { @apply w-60 shrink-0 border-r border-slate-200/70 bg-white; }
+  .sidebar-brand { @apply flex h-16 items-center gap-2.5 border-b border-slate-100 px-5 text-[15px] font-semibold tracking-tight text-slate-900; }
+  .sidebar-brand-mark {
+    @apply flex h-8 w-8 items-center justify-center rounded-xl text-sm font-bold text-white;
+    background: linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-strong) 100%);
+    box-shadow: 0 2px 6px rgb(29 115 71 / 0.35);
   }
-  .content { @apply flex-1 min-w-0 px-6 py-6; }
-  .page-head { @apply mb-5 flex items-start justify-between gap-4; }
-  .page-title { @apply text-lg font-semibold text-slate-900; }
-  .page-sub { @apply mt-0.5 text-sm text-slate-500; }
+  .sidebar-nav { @apply flex flex-col gap-0.5 p-3; }
+  .sidebar-operator { @apply flex flex-col gap-1.5 border-t border-slate-100 p-3; }
+  .navlink {
+    @apply flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition-colors;
+    &:hover { @apply bg-slate-50 text-slate-900; }
+    &.active { @apply bg-accent-soft font-semibold text-accent; }
+  }
+  .navlink-icon { @apply flex h-5 w-5 items-center justify-center text-slate-400 [&.active]:text-accent; }
+  .content { @apply flex-1 min-w-0 px-8 py-8; }
+  .page-head { @apply mb-6 flex items-start justify-between gap-4; }
+  .page-title { @apply text-xl font-semibold tracking-tight text-slate-900; }
+  .page-sub { @apply mt-1 text-sm text-slate-500; }
 
-  /* 卡片与面板 */
-  .card { @apply rounded-lg border border-slate-200 bg-white shadow-sm; }
-  .card-pad { @apply p-4; }
+  /* bento 卡片:大圆角 + 细边 + 无重投影 */
+  .card { @apply rounded-2xl border border-slate-200/80 bg-white; }
+  .card-pad { @apply p-5; }
+  .card-hover { @apply transition-shadow hover:shadow-[0_4px_16px_rgb(15_23_42/0.06)]; }
 
   /* 表格 */
-  .table-wrap { @apply overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm; }
+  .table-wrap { @apply overflow-x-auto rounded-2xl border border-slate-200/80 bg-white; }
   .table { @apply w-full border-collapse text-sm; }
   .table thead th {
-    @apply border-b border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500;
+    @apply border-b border-slate-200/80 bg-slate-50/60 px-3.5 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500;
   }
-  .table tbody td { @apply border-b border-slate-100 px-3 py-2 text-slate-700; }
+  .table tbody td { @apply border-b border-slate-100 px-3.5 py-2.5 text-slate-700; }
   .table tbody tr:last-child td { @apply border-b-0; }
-  .table tbody tr:hover td { @apply bg-indigo-50/40; }
+  .table tbody tr:hover td { @apply bg-accent-soft/50; }
   .table .num { @apply text-right tabular-nums; }
 
   /* 按钮 */
   .btn-primary {
-    @apply inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-secondary {
-    @apply inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-danger {
-    @apply inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-white px-3 py-1.5 text-sm font-medium text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2 text-sm font-medium text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-ghost {
-    @apply inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   /* 表单 */
-  .input { @apply rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500; }
+  .input { @apply rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 transition-shadow focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-line; }
   .label { @apply text-xs font-medium text-slate-600; }
-  .field { @apply flex flex-col gap-1; }
-  .toolbar { @apply mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-white p-3 shadow-sm; }
+  .field { @apply flex flex-col gap-1.5; }
+  .toolbar { @apply mb-5 flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200/80 bg-white p-4; }
 
   /* 徽章(状态 tinted pill) */
   .badge { @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium; }
   .badge-blue   { @apply bg-blue-50 text-blue-700; }
-  .badge-green  { @apply bg-green-50 text-green-700; }
+  .badge-green  { @apply bg-accent-soft text-accent; }
   .badge-amber  { @apply bg-amber-50 text-amber-700; }
   .badge-red    { @apply bg-red-50 text-red-700; }
   .badge-slate  { @apply bg-slate-100 text-slate-600; }
   .badge-violet { @apply bg-violet-50 text-violet-700; }
 
-  /* 指标卡 */
-  .metric-card { @apply rounded-lg border border-slate-200 bg-white p-4 shadow-sm; }
-  .metric-value { @apply mt-1 text-3xl font-semibold tabular-nums text-slate-900; }
+  /* 指标卡(bento 单格) */
+  .metric-card { @apply rounded-2xl border border-slate-200/80 bg-white p-5; }
+  .metric-value { @apply mt-1.5 text-3xl font-semibold tabular-nums tracking-tight text-slate-900; }
   .metric-unit { @apply ml-1 text-sm font-normal text-slate-500; }
+  .metric-icon {
+    @apply flex h-9 w-9 items-center justify-center rounded-xl;
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+  }
+
+  /* 登录/注册:左右分屏 */
+  .auth-split { @apply grid min-h-screen grid-cols-1 lg:grid-cols-[5fr_7fr]; }
+  .auth-brand {
+    @apply relative hidden flex-col justify-between overflow-hidden p-10 text-white lg:flex;
+    background:
+      radial-gradient(ellipse 80% 60% at 20% 10%, rgb(255 255 255 / 0.14) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 50% at 80% 90%, rgb(255 255 255 / 0.08) 0%, transparent 55%),
+      linear-gradient(160deg, #1d7347 0%, #14532d 55%, #0c3f24 100%);
+  }
+  .auth-pane { @apply flex items-center justify-center p-8; }
+  .auth-card { @apply w-full max-w-sm rounded-2xl border border-slate-200/80 bg-white p-8 shadow-[0_8px_30px_rgb(15_23_42/0.06)]; }
 }

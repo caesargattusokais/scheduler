@@ -64,6 +64,19 @@ export const login = async (name: string, password: string): Promise<LoginRespon
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
   return res.json() as Promise<LoginResponse>;
 };
+/**
+ * 自助注册:POST /auth/register。建 OPERATOR 活跃账号 + 注册即登录(响应同 login)。
+ * 名字格式/口令策略违反 → 400;名字已占用/注册退避 → 409(错误文本由后端原样透出)。
+ */
+export const register = async (name: string, password: string): Promise<LoginResponse> => {
+  const res = await fetch('/api/v1/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, password }),
+  });
+  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  return res.json() as Promise<LoginResponse>;
+};
 /** 当前会话身份:401 → 未认证(AuthGate 据此跳登录页)。 */
 export const me = (): Promise<MeResponse> => req<MeResponse>('/api/v1/auth/me');
 /** 登出:注销服务端会话并清除 cookie。 */

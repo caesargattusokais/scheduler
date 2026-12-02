@@ -261,6 +261,58 @@ class AuthServiceTest {
     assertTrue(ops.passwordSet.isEmpty(), "不含数字的新密不得落库");
   }
 
+  // ---- register ----
+
+  /** 注册成功 → upsert OPERATOR 活跃账号 + 初密 BCrypt 落库 + 入历史 + 注册即登录(建会话 + auth.register 审计)。 */
+  @Test
+  void register_success_createsOperatorAndSession() {
+    FakeOperators ops = new FakeOperators();
+    svc = svc(ops);
+    var r = svc.register("noah.castell-1", "secret-pass1");
+    assertTrue(r.isPresent(), "注册即登录:返回会话");
+    assertEquals("noah.castell-1", r.get().operator());
+    assertEquals(1, ops.upserted.size(), "建账号一次");
+    assertEquals(List.of("noah.castell-1=OPERATOR=true"), ops.upserted);
+    assertEquals(1, ops.passwordSet.size(), "落初密");
+    assertEquals(1, ops.historyHashes.size(), "初密入历史(改密防重从第 1 密生效)");
+    assertEquals(1, auth.created.size(), "签发会话");
+    assertTrue(auditedContains("auth.register"));
+    assertTrue(auditor.denied.isEmpty());
+  }
+
+  /** 名字格式非法(过短/含非法字符)→ IAE,不建账号。 */
+  @Test
+  void register_invalidName_rejectedWithoutUpsert() {
+    FakeOperators ops = new FakeOperators();
+    svc = svc(ops);
+    assertThrows(IllegalArgumentException.class, () -> svc.register("a", "secret-pass1"));
+    assertThrows(IllegalArgumentException.class, () -> svc.register("bad name!", "secret-pass1"));
+    assertTrue(ops.upserted.isEmpty(), "非法名字不建账号");
+    assertTrue(auth.created.isEmpty());
+  }
+
+  /** 名字已占用(含已停用)→ IllegalStateException + access.denied 审计,不落任何写。 */
+  @Test
+  void register_takenName_conflictAndDenied() {
+    FakeOperators ops = new FakeOperators();
+    ops.existing.add("alice");
+    svc = svc(ops);
+    assertThrows(IllegalStateException.class, () -> svc.register("alice", "secret-pass1"));
+    assertEquals(List.of("alice"), auditor.denied, "占用名记 access.denied");
+    assertTrue(ops.upserted.isEmpty(), "已占用不建账号");
+    assertTrue(ops.passwordSet.isEmpty());
+  }
+
+  /** 口令不过策略(无数字)→ IAE,不建账号。 */
+  @Test
+  void register_weakPassword_rejected() {
+    FakeOperators ops = new FakeOperators();
+    svc = svc(ops);
+    assertThrows(IllegalArgumentException.class, () -> svc.register("noah", "onlyletters"));
+    assertTrue(ops.upserted.isEmpty());
+    assertTrue(ops.passwordSet.isEmpty());
+  }
+
   // ---- fakes ----
 
   private FakeOperators withHash(String hash) {
@@ -272,6 +324,10 @@ class AuthServiceTest {
   /** 构造 AuthService,并用同一 ops 实例注入默认口令策略(minLength=8, requireDigit=true, historySize=5)。 */
   private AuthService svc(FakeOperators ops) {
     return new AuthService(auth, ops, auditor, new PasswordPolicy(ops));
+  }
+
+  private boolean auditedContains(String action) {
+    return auditor.audited.contains(action);
   }
 
   /** 可控的假 AuthRepository:记录建/撤/退避/重置 + 可拨 now()。 */
@@ -305,21 +361,31 @@ class AuthServiceTest {
     @Override public void resetLockout(String name) { resets.add(name); }
   }
 
-  /** 可控口令哈希的假 OperatorRepository(仅需 activePasswordHash)。 */
+  /** 可控口令哈希的假 OperatorRepository(需 activePasswordHash + 注册路径的 upsert/setPassword/roleOf)。 */
   private static final class FakeOperators implements OperatorRepository {
     Optional<String> passwordHash = Optional.empty();
     final List<String> historyHashes = new ArrayList<>();
     final List<String> passwordSet = new ArrayList<>();
     final List<String> mustChangeSet = new ArrayList<>();
     final List<String> mustChangeCleared = new ArrayList<>();
+    final List<String> upserted = new ArrayList<>();
+    final java.util.Set<String> existing = new java.util.HashSet<>();
     Boolean mustChange = false;
 
-    @Override public Optional<dev.scheduler.core.OperatorRole> roleOf(String name) { return Optional.empty(); }
+    @Override public Optional<dev.scheduler.core.OperatorRole> roleOf(String name) {
+      return existing.contains(name) ? Optional.of(dev.scheduler.core.OperatorRole.OPERATOR) : Optional.empty();
+    }
     @Override public List<dev.scheduler.core.OperatorEntry> list() { return List.of(); }
     @Override public Optional<String> activePasswordHash(String name) { return passwordHash; }
-    @Override public void upsert(String name, dev.scheduler.core.OperatorRole role, boolean active) { }
+    @Override public void upsert(String name, dev.scheduler.core.OperatorRole role, boolean active) {
+      upserted.add(name + "=" + role + "=" + active);
+      existing.add(name);
+    }
     @Override public void deactivate(String name) { }
-    @Override public void setPassword(String name, String bcryptHash) { passwordSet.add(name + "=" + bcryptHash); }
+    @Override public void setPassword(String name, String bcryptHash) {
+      passwordSet.add(name + "=" + bcryptHash);
+      passwordHash = Optional.of(bcryptHash); // 注册即登录路径需要:register → login 复验同一假哈希
+    }
     @Override public void setMustChangePassword(String name, boolean v) {
       (v ? mustChangeSet : mustChangeCleared).add(name);
       mustChange = v;

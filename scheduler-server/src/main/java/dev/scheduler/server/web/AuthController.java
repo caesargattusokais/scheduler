@@ -65,6 +65,34 @@ public class AuthController {
     return ResponseEntity.ok(body2);
   }
 
+  /**
+   * POST /register {name,password} → 自助注册:建 OPERATOR 活跃账号 + 注册即登录(Set-Cookie 会话)。
+   * 名字格式/口令策略违反 → 400(文案原样透出);名字已占用/注册退避锁定 → 409;成功 200 同 /login 形体。
+   */
+  @PostMapping("/register")
+  public ResponseEntity<?> register(@RequestBody Map<String, String> body, HttpServletResponse res) {
+    String name = body == null ? null : body.get("name");
+    String password = body == null ? null : body.get("password");
+    if (name == null || name.isBlank() || password == null || password.isBlank()) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "name and password are required");
+    }
+    Optional<LoginResult> r;
+    try {
+      r = auth.register(name, password);
+    } catch (IllegalArgumentException e) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+    } catch (IllegalStateException e) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
+    }
+    LoginResult lr = r.orElseThrow(() -> new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "registration produced no session"));
+    setCookie(res, lr.token(), secureCookies);
+    Map<String, Object> body2 = new LinkedHashMap<>();
+    body2.put("operator", entryOf(lr.operator()));
+    body2.put("expiresAt", lr.expiresAt().toString());
+    body2.put("mustChangePassword", operators.mustChangePassword(lr.operator()).orElse(false));
+    return ResponseEntity.ok(body2);
+  }
+
   /** GET /me → 200 {operator, mustChangePassword} 当有已解析会话;无 cookie/无效 → 401。 */
   @GetMapping("/me")
   public ResponseEntity<?> me() {
