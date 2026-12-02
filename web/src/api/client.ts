@@ -39,6 +39,34 @@ import type {
 // 清理旧版自报身份的残留 key(原 localStorage 'scheduler.operator');会话身份现由 HttpOnly cookie 承载。
 localStorage.removeItem('scheduler.operator');
 
+/** 认证错误友好化:后端 message 是英文固定文案,这里翻译成中文;未知文案原样透出,无 message 则按状态码兜底。 */
+async function authError(res: Response): Promise<Error> {
+  let serverMsg = '';
+  try {
+    const body = (await res.json()) as { message?: string };
+    if (body && typeof body.message === 'string' && body.message) serverMsg = body.message;
+  } catch { /* 非 JSON 体,忽略走兜底 */ }
+  const fallback: Record<number, string> = {
+    400: '操作者名或密码不符合要求:名字须为 2–32 位字母/数字/点/连字符/下划线,密码至少 8 位且包含数字',
+    401: '操作者名或密码不正确',
+    409: '该操作者名已被占用,或注册尝试过于频繁,请换个名字或稍后再试',
+    429: '尝试过于频繁,请稍后再试',
+  };
+  // 后端固定文案 → 中文(AuthService/PasswordPolicy 的既有 message,勿与后端文案脱钩)。
+  const zh: Array<[string, string]> = [
+    ['operator name already taken', '该操作者名已被占用,请换个名字或直接登录'],
+    ['registration attempts locked (backoff)', '注册尝试过于频繁,请稍后再试'],
+    ['operator name must be 2-32 chars', '名字须为 2–32 位字母/数字/点/连字符/下划线'],
+    ['password must contain at least one digit', '密码须至少包含一个数字'],
+    ['password must be at least', '密码长度不足'],
+  ];
+  const msg = serverMsg && zh.find(([en]) => serverMsg.startsWith(en))?.[1]
+    || serverMsg
+    || fallback[res.status]
+    || `请求失败(HTTP ${res.status})`;
+  return new Error(msg);
+}
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     // 同源 fetch 自动携带 HttpOnly 会话 cookie(Path=/api),无需 credentials 标志。
@@ -54,19 +82,19 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 // ---- 认证(强认证:HttpOnly 会话 cookie,浏览器自动存储/携带) ----
-/** 登录:POST /auth/login。浏览器据 Set-Cookie 自动落 HttpOnly 会话 cookie(本函数不手动读 cookie)。失败抛错(含状态码与响应文本)。 */
+/** 登录:POST /auth/login。浏览器据 Set-Cookie 自动落 HttpOnly 会话 cookie(本函数不手动读 cookie)。失败抛友好中文文案(见 authError)。 */
 export const login = async (name: string, password: string): Promise<LoginResponse> => {
   const res = await fetch('/api/v1/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name, password }),
   });
-  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  if (!res.ok) throw await authError(res);
   return res.json() as Promise<LoginResponse>;
 };
 /**
  * 自助注册:POST /auth/register。建 OPERATOR 活跃账号 + 注册即登录(响应同 login)。
- * 名字格式/口令策略违反 → 400;名字已占用/注册退避 → 409(错误文本由后端原样透出)。
+ * 名字格式/口令策略违反 → 400;名字已占用/注册退避 → 409。失败抛友好中文文案(见 authError)。
  */
 export const register = async (name: string, password: string): Promise<LoginResponse> => {
   const res = await fetch('/api/v1/auth/register', {
@@ -74,7 +102,7 @@ export const register = async (name: string, password: string): Promise<LoginRes
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name, password }),
   });
-  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  if (!res.ok) throw await authError(res);
   return res.json() as Promise<LoginResponse>;
 };
 /** 当前会话身份:401 → 未认证(AuthGate 据此跳登录页)。 */

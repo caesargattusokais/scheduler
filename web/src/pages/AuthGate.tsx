@@ -69,9 +69,8 @@ export default function AuthGate({ onAuthed }: { onAuthed: () => void }) {
       if (lr.mustChangePassword) setPendingCurrentPassword(password);
       onAuthed();
     } catch (e2) {
-      // 后端 400/409 文案原样透出(格式/策略/占用);401 登录失败统一成友好文案。
-      const msg = String(e2);
-      setErr(msg.startsWith('401') ? '操作者名或密码不正确' : msg);
+      // client 层已把认证错误友好化(优先后端 message,状态码中文兜底),直接展示即可。
+      setErr(e2 instanceof Error ? e2.message : String(e2));
     } finally {
       setBusy(false);
     }
