@@ -23,6 +23,14 @@ export interface Task {
   progressTimeoutSeconds: number | null;
 }
 
+/** 执行页聚合快照:总量 / 近 24h / 按状态分布 / 热点任务 top6。 */
+export interface ExecutionSummary {
+  total: number;
+  last24h: number;
+  byStatus: Record<string, number>;
+  byTask: { taskId: number; count: number }[];
+}
+
 export interface Execution {
   id: number;
   taskId: number;

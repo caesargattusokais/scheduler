@@ -21,7 +21,7 @@ import {
 import { DlqRow, DlqSummary, Task } from '../api/types';
 import { useInterval } from '../lib/useInterval';
 import { fmtRelative, fmtTime } from '../lib/format';
-import { PageHeader, SkeletonRows } from '../components/ui';
+import { PageHeader, ReadoutCard, SkeletonRows } from '../components/ui';
 import Pager from '../components/Pager';
 
 const PAGE_SIZE = 20;
@@ -465,22 +465,6 @@ export default function DlqPage() {
 }
 
 /* ============================ 子组件(纯展示) ============================ */
-
-/** 读数卡:label + 巨数字 + 脚注。第一张白底、第二张浅灰,制造底色节奏,避免四张同款。 */
-function ReadoutCard({ label, value, unit, foot, tone = 'white' }: {
-  label: string; value: string; unit?: string; foot: string; tone?: 'white' | 'muted';
-}) {
-  return (
-    <div className={`${tone === 'muted' ? 'card-muted' : 'card'} flex min-h-[158px] flex-col p-[18px]`}>
-      <div className="text-[12.5px] font-medium text-stone-500">{label}</div>
-      <div className="mt-2.5 flex items-baseline gap-1.5">
-        <span className="text-[30px] font-semibold leading-none tracking-[-0.04em] tabular-nums text-stone-900">{value}</span>
-        {unit && <span className="text-[11.5px] font-medium text-stone-400">{unit}</span>}
-      </div>
-      <div className="card-foot mt-auto truncate text-[11px] text-stone-400" title={foot}>{foot}</div>
-    </div>
-  );
-}
 
 /**
  * 自动重放治理:每任务 dlq_max_replays(0 = 不自动重放,超限分片永久弃)。

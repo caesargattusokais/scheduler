@@ -65,6 +65,60 @@ export function EmptyState({ icon: Icon, title, sub }: { icon: LucideIcon; title
   );
 }
 
+/** 读数卡:label + 巨数字 + 脚注。白/浅灰两色交替,制造卡片底色节奏。
+ *  四页共用(任务/执行/事件/DAG),保证 hero 右侧的读数卡长得完全一致。 */
+export function ReadoutCard({ label, value, unit, foot, tone = 'white' }: {
+  label: string; value: string; unit?: string; foot: string; tone?: 'white' | 'muted';
+}) {
+  return (
+    <div className={`${tone === 'muted' ? 'card-muted' : 'card'} flex min-h-[158px] flex-col p-[18px]`}>
+      <div className="text-[12.5px] font-medium text-stone-500">{label}</div>
+      <div className="mt-2.5 flex items-baseline gap-1.5">
+        <span className="text-[30px] font-semibold leading-none tracking-[-0.04em] tabular-nums text-stone-900">{value}</span>
+        {unit && <span className="text-[11.5px] font-medium text-stone-400">{unit}</span>}
+      </div>
+      <div className="card-foot mt-auto truncate text-[11px] text-stone-400" title={foot}>{foot}</div>
+    </div>
+  );
+}
+
+/** 右侧抽屉:承载长表单与详情,避免页面被一个弹窗/追加卡片撑变形。
+ *  Escape 与遮罩点击关闭;内容区独立滚动,页脚操作条固定。 */
+export function Drawer({ open, onClose, title, sub, footer, children, width = '560px' }: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  sub?: string;
+  footer?: ReactNode;
+  children: ReactNode;
+  width?: string;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end bg-stone-900/35" onClick={onClose}>
+      <div className="flex h-full w-full flex-col bg-canvas shadow-[-8px_0_36px_rgb(16_24_40/0.14)]"
+        style={{ maxWidth: width }} onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start justify-between gap-4 border-b border-[color:var(--color-hairline)] bg-white px-6 py-4">
+          <div className="min-w-0">
+            <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-stone-900">{title}</h2>
+            {sub && <p className="mt-1 text-[12px] text-stone-500">{sub}</p>}
+          </div>
+          <button type="button" onClick={onClose} aria-label="关闭"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[17px] leading-none text-stone-400 transition-colors hover:bg-black/[0.05] hover:text-stone-700">×</button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
+        {footer && <div className="border-t border-[color:var(--color-hairline)] bg-white px-6 py-3">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
 /** 骨架屏行:表格加载中的 shimmer 占位。 */
 export function SkeletonRows({ rows = 4, cols = 5 }: { rows?: number; cols?: number }) {
   return (

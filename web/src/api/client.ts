@@ -17,6 +17,7 @@ import type {
   Execution,
   ExecutionDetail,
   ExecutionSlo,
+  ExecutionSummary,
   InboundEvent,
   LoginResponse,
   MeResponse,
@@ -186,6 +187,10 @@ export interface ListExecutionsParams {
 
 export const listExecutions = (p: ListExecutionsParams = {}): Promise<Page<Execution>> =>
   req<Page<Execution>>(`/api/v1/executions${qstr(p)}`);
+
+/** 执行页控制面快照:一次取齐总量 / 近 24h / 状态分布 / 热点任务。 */
+export const getExecutionSummary = (): Promise<ExecutionSummary> =>
+  req<ExecutionSummary>('/api/v1/executions/summary');
 
 export const getExecutionDetail = (id: number) =>
   req<ExecutionDetail>(`/api/v1/executions/${id}`);
