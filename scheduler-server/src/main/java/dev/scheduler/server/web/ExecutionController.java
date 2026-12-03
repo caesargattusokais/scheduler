@@ -84,6 +84,12 @@ public class ExecutionController {
         parseInstant(from), parseInstant(to), limit, offset);
   }
 
+  /** 执行页聚合快照:总量 / 近 24h / 按状态 / 热点任务,供控制面 hero 与分布条一次取齐。 */
+  @GetMapping("/summary")
+  public ExecutionQueryService.ExecutionSummary summary() {
+    return queryService.summary();
+  }
+
   private static Instant parseInstant(String s) {
     if (s == null || s.isBlank()) return null;
     try {
