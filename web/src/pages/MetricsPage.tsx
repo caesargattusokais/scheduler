@@ -10,20 +10,20 @@ interface CardDef { key: string; label: string; unit?: string; agg: 'sum' | 'max
 
 const CARDS: CardDef[] = [
   { key: 'scheduler_active_runs', label: '活跃执行', agg: 'sum', nice: (v) => String(Math.round(v)) },
-  { key: 'scheduler_due_queue_max_age_seconds', label: 'DUE 最深队龄', unit: 's', agg: 'max', nice: (v) => `${v.toFixed(0)}s` },
+  { key: 'scheduler_due_queue_max_age_seconds', label: 'DUE 最深队龄', agg: 'max', nice: (v) => `${v.toFixed(0)}s` },
   { key: 'scheduler_dag_runs_active', label: '活跃 DAG 批次', agg: 'sum', nice: (v) => String(Math.round(v)) },
   { key: 'scheduler_dlq_depth', label: 'DLQ 深度', agg: 'raw', nice: (v) => String(Math.round(v)) },
   { key: 'scheduler_worker_active', label: '存活 worker', agg: 'raw', nice: (v) => `${Math.round(v)} 个` },
   { key: 'scheduler_execution_completed_1h', label: '1h 完成', agg: 'sum', nice: (v) => String(Math.round(v)) },
   { key: 'scheduler_execution_failed_1h', label: '1h 失败', agg: 'sum', nice: (v) => String(Math.round(v)) },
   { key: 'scheduler_execution_failure_rate_1h', label: '失败率', agg: 'raw', nice: (v) => `${(v * 100).toFixed(1)}%` },
-  { key: 'scheduler_execution_latency_p95_ms', label: 'p95 延迟', unit: 'ms', agg: 'raw', nice: (v) => `${v >= 1000 ? (v / 1000).toFixed(2) + 's' : Math.round(v) + 'ms'}` },
+  { key: 'scheduler_execution_latency_p95_ms', label: 'p95 延迟', agg: 'raw', nice: (v) => `${v >= 1000 ? (v / 1000).toFixed(2) + 's' : Math.round(v) + 'ms'}` },
   { key: 'scheduler_reconcile_timeout_reclaimed_1h', label: '超时回收', agg: 'sum', nice: (v) => String(Math.round(v)) },
   { key: 'scheduler_reconcile_orphan_reclaimed_1h', label: '孤儿回收', agg: 'sum', nice: (v) => String(Math.round(v)) },
   { key: 'scheduler_reconcile_aggregated_1h', label: '父级汇聚', agg: 'sum', nice: (v) => String(Math.round(v)) },
   { key: 'scheduler_reconcile_near_miss_1h', label: '竞态跳过', agg: 'sum', nice: (v) => String(Math.round(v)) },
   { key: 'scheduler_reconcile_backlog', label: '待回收积压', agg: 'raw', nice: (v) => String(Math.round(v)) },
-  { key: 'scheduler_reconcile_backlog_max_age_seconds', label: '积压最老龄', unit: 's', agg: 'raw', nice: (v) => `${v.toFixed(0)}s` },
+  { key: 'scheduler_reconcile_backlog_max_age_seconds', label: '积压最老龄', agg: 'raw', nice: (v) => `${v.toFixed(0)}s` },
 ];
 
 const HISTORY = 20;
@@ -39,7 +39,7 @@ function aggregate(metrics: ParsedMetric[], def: CardDef): number {
 
 function drawPath(vals: number[]): string {
   if (!vals.length) return '';
-  const w = 120, h = 36;
+  const w = 120, h = 24;
   const min = Math.min(...vals), max = Math.max(...vals);
   const span = max - min || 1;
   const denom = vals.length - 1 || 1; // 单样本时 0/0→NaN x,兜底为 1
@@ -90,19 +90,20 @@ export default function MetricsPage() {
           const vals = hist[c.key] ?? [];
           const last = vals.length ? vals[vals.length - 1] : NaN;
           return (
-            <div key={c.key} className="metric-card">
+            <div key={c.key} className="metric-card relative p-4 pb-9">
               <div className="text-[12px] font-medium text-stone-500">{c.label}</div>
-              <div className="metric-value text-[26px]">
+              <div className="metric-value mt-2.5 text-[26px]">
                 {Number.isNaN(last) ? <span className="text-stone-300">—</span> : c.nice ? c.nice(last) : last}
                 {!Number.isNaN(last) && c.unit && <span className="metric-unit">{c.unit}</span>}
               </div>
-              <div className="mt-2 h-9 text-accent/60">
-                {vals.length > 1 && (
-                  <svg width={120} height={36} viewBox="0 0 120 36" preserveAspectRatio="none" className="h-full w-full">
+              {/* sparkline 绝对定位在卡底留白区:高度统一,无数据时也不留洞 */}
+              {vals.length > 1 && (
+                <div className="pointer-events-none absolute inset-x-4 bottom-3 h-6 text-accent/45">
+                  <svg width={120} height={24} viewBox="0 0 120 24" preserveAspectRatio="none" className="h-full w-full">
                     <polyline points={drawPath(vals)} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
                   </svg>
-                )}
-              </div>
+                </div>
+              )}
             </div>
           );
         })}

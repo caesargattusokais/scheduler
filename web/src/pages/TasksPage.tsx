@@ -139,6 +139,15 @@ export default function TasksPage() {
             <option value="false">启用</option>
           </select>
         </label>
+        {/* 右侧收口:筛选有变动时才给「清空」,否则只显示计数——避免工具栏后半段空荡 */}
+        <div className="ml-auto flex items-center gap-2 pb-0.5">
+          <span className="text-[12px] text-stone-400">共 <span className="font-medium tabular-nums text-stone-600">{total}</span> 个任务</span>
+          {(name !== '' || paused !== '') && (
+            <button type="button" className="btn-ghost h-7" onClick={() => { setName(''); setPaused(''); setOffset(0); }}>
+              清空筛选
+            </button>
+          )}
+        </div>
       </div>
 
       {(showForm || editId !== null) && (

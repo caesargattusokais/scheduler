@@ -29,25 +29,25 @@ export function Ticker({ value, fallback = '--' }: { value: number | null; fallb
   return <>{display === null ? fallback : Math.round(display).toLocaleString()}</>;
 }
 
-/** 统一页头:图标徽章 + 标题/副题 + 右侧操作区。 */
-export function PageHeader({ icon: Icon, title, sub, actions }: {
-  icon: LucideIcon;
+/**
+ * 统一页头:巨型标题 + 副题 + 右侧操作区。
+ * Corbel 语汇:标题即主角(31px 紧字距),不挂图标徽章——
+ * 之前的灰色小图标(四方块/圆圈)只会让人读成"加载中"或色块噪点。
+ * icon 参数保留以兼容既有调用点,但不再渲染。
+ */
+export function PageHeader({ title, sub, actions }: {
+  icon?: LucideIcon;
   title: string;
   sub?: string;
   actions?: ReactNode;
 }) {
   return (
     <div className="page-head">
-      <div className="flex items-center gap-3.5">
-        <span className="metric-icon h-11 w-11">
-          <Icon size={20} />
-        </span>
-        <div>
-          <h1 className="page-title">{title}</h1>
-          {sub && <p className="page-sub">{sub}</p>}
-        </div>
+      <div>
+        <h1 className="page-title">{title}</h1>
+        {sub && <p className="page-sub">{sub}</p>}
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {actions && <div className="flex shrink-0 items-center gap-2 pt-1">{actions}</div>}
     </div>
   );
 }

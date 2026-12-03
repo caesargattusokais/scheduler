@@ -1,5 +1,6 @@
 // web/src/pages/AuditPage.tsx
 import { useCallback, useEffect, useState } from 'react';
+import { fmtTime } from '../lib/format';
 import { archiveAudits, getAuditIntegrity, listAuditActions, listAudits } from '../api/client';
 import { useInterval } from '../lib/useInterval';
 import { AuditEntry, AuditIntegrity } from '../api/types';
@@ -13,7 +14,7 @@ const PAGE_SIZE = 20;
 // 目标类型是稳定枚举(TargetType),维持常量即可。
 const TARGET_TYPES = ['task', 'execution', 'shard', 'dag', 'dag_run', 'none'];
 
-const fmt = (t: string) => (t ? new Date(t).toLocaleString() : '—');
+const fmt = (t: string) => fmtTime(t);
 /** meta 是后端透出的 JSON 文本,解析为紧凑摘要展示。 */
 const metaSummary = (m: string | null) => {
   if (!m) return '—';

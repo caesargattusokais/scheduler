@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { fmtTime } from '../lib/format';
 import { cancelRun, createDag, getDag, getRunDetail, listDagRuns, listDags, listTasks, pauseDag, resumeDag, rerunNode, triggerDag, updateDag } from '../api/client';
 import type { CreateDagRequest, Dag, DagDetail, DagRun, NodeDetail, RunDetail, Task } from '../api/types';
 import { useInterval } from '../lib/useInterval';
@@ -29,7 +30,7 @@ const STAT_COLOR: Record<string, string> = {
   PENDING: 'badge-amber', DUE: 'badge-amber', RUNNING: 'badge-blue',
   SUCCESS: 'badge-green', FAILED: 'badge-red', CANCELED: 'badge-slate', SKIPPED: 'badge-slate',
 };
-const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : '—');
+const fmt = (iso: string | null) => fmtTime(iso);
 
 /** 中文状态徽章:传入英文状态,显示中文、按英文取对语义色(避免共享 StatusBadge 不认识中文而全灰)。 */
 function Chip({ status }: { status: string }) {

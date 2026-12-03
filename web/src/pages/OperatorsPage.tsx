@@ -1,5 +1,6 @@
 // web/src/pages/OperatorsPage.tsx
 import { Fragment, useEffect, useState } from 'react';
+import { fmtTime } from '../lib/format';
 import { deactivateOperator, listOperators, listSessions, revokeSessions, setPassword, upsertOperator } from '../api/client';
 import { ActiveSession, OperatorEntry } from '../api/types';
 import { Users } from 'lucide-react';
@@ -153,7 +154,7 @@ export default function OperatorsPage({ currentName }: { currentName: string }) 
                             {!sessLoading && sessions.map((s) => (
                               <span key={s.tokenPrefix} className="mr-3 inline-block rounded bg-white px-2 py-1 font-mono text-xs text-slate-600"
                                 title={`token 前缀 ${s.tokenPrefix}`}>
-                                {new Date(s.createdAt).toLocaleString()} 建立 · {new Date(s.expiresAt).toLocaleString()} 到期
+                                {fmtTime(s.createdAt)} 建立 · {fmtTime(s.expiresAt)} 到期
                               </span>
                             ))}
                           </div>

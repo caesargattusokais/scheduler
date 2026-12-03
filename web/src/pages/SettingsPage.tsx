@@ -1,5 +1,6 @@
 // web/src/pages/SettingsPage.tsx —— 运行时设置(热更新):ADMIN 改 DB 热键,读侧全量展示。
 import { useCallback, useEffect, useState } from 'react';
+import { fmtTime } from '../lib/format';
 import { listRuntimeConfig, setRuntimeConfig } from '../api/client';
 import { RuntimeConfigEntry } from '../api/types';
 import { Settings2 } from 'lucide-react';
@@ -116,7 +117,7 @@ function Row({ item, busy, onSave }: {
       </td>
       <td className="text-xs">{item.source === 'db' ? 'DB' : <span className="text-slate-400">默认</span>}</td>
       <td className="text-xs text-slate-500">{item.updatedBy ?? '—'}</td>
-      <td className="whitespace-nowrap text-xs text-slate-500">{item.updatedAt ? new Date(item.updatedAt).toLocaleString() : '—'}</td>
+      <td className="whitespace-nowrap text-xs text-slate-500">{fmtTime(item.updatedAt)}</td>
       <td className="text-right">
         {editing ? (
           <>

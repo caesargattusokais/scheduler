@@ -1,6 +1,7 @@
 // web/src/pages/AlertsPage.tsx —— 治理·告警/健康 landing:渲染后端 AlertEngine 迁移出的 episode
 // (status='OPEN' 活动分诊 + status='RESOLVED' 历史页签)。前端不再做阈值/gauge 聚合,只读只渲染。5s 轮询活动列表。
 import { useEffect, useState } from 'react';
+import { fmtTime } from '../lib/format';
 import { Link } from 'react-router-dom';
 import Pager from '../components/Pager';
 import { listAlertEpisodes, listAlertHistory } from '../api/client';
@@ -48,7 +49,7 @@ const SEV: Record<AlertEpisodeView['severity'], { dot: string; label: string; la
 const targetText = (e: AlertEpisodeView) => (e.targetName ?? '全局');
 
 /** 时间串格式化:可空 ISO → toLocaleString;空则「—」。 */
-const fmtAt = (s: string | null) => (s ? new Date(s).toLocaleString() : '—');
+const fmtAt = (s: string | null) => fmtTime(s);
 
 const HISTORY_LIMIT = 20;
 
@@ -93,29 +94,28 @@ export default function AlertsPage() {
         <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{activeErr ?? historyErr}</div>
       )}
 
-      <div className="mb-4 inline-flex items-center gap-1 rounded-[10px] border border-stone-200 bg-white p-1">
-        <button className={`rounded-lg px-3 py-1 text-[13px] font-medium transition-colors ${activeTab === 'active' ? 'bg-accent text-white shadow-sm' : 'text-stone-500 hover:text-slate-800'}`}
+      <div className="mb-4 seg w-fit">
+        <button className={`seg-item${activeTab === 'active' ? ' seg-item-active' : ''}`}
           onClick={() => setActiveTab('active')}>待处理 <span className="tabular-nums">({active.length})</span></button>
-        <button className={`rounded-lg px-3 py-1 text-[13px] font-medium transition-colors ${activeTab === 'history' ? 'bg-accent text-white shadow-sm' : 'text-stone-500 hover:text-slate-800'}`}
+        <button className={`seg-item${activeTab === 'history' ? ' seg-item-active' : ''}`}
           onClick={() => setActiveTab('history')}>历史</button>
       </div>
 
       {activeTab === 'active' ? (
         <>
-          {/* 总览横幅:active 为空 → 全绿;否则「{n} 项需要关注」。
-              加载失败时(activeErr 置位)抑制整个横幅——绝不出现「全绿」的假健康信号,仅留红色错误横幅 + 降级空态卡。 */}
+          {/* 总览条:白卡 + 细线 + 状态点——不用整片红底,那只会让页面变吵。
+              加载失败时(activeErr 置位)抑制整个横幅——绝不出现「全绿」的假健康信号。 */}
           {!activeErr && (active.length === 0 ? (
-            <div className="mb-4 flex items-center gap-3 rounded-xl border border-emerald-100 bg-emerald-50/60 px-4 py-2.5">
+            <div className="mb-4 flex items-center gap-2.5 rounded-2xl border border-[color:var(--color-hairline)] bg-white px-4 py-3">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              <div className="text-[13px] text-emerald-800">
-                <span className="font-semibold">运行健康 · 全绿</span>
-                <span className="ml-2 text-emerald-700/80">无待处理告警</span>
-              </div>
+              <span className="text-[13px] font-semibold text-stone-800">运行健康</span>
+              <span className="text-[13px] text-stone-500">无待处理告警 · 各信号源正常</span>
             </div>
           ) : (
-            <div className="mb-4 flex items-center gap-3 rounded-xl border border-red-100 bg-red-50/60 px-4 py-2.5">
+            <div className="mb-4 flex items-center gap-2.5 rounded-2xl border border-[color:var(--color-hairline)] bg-white px-4 py-3">
               <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />
-              <div className="text-[13px] text-red-700"><span className="font-semibold">{active.length} 项需要关注</span></div>
+              <span className="text-[13px] font-semibold text-stone-800">{active.length} 项需要关注</span>
+              <span className="text-[13px] text-stone-500">按严重度排序,点「处理」下钻到对应页面</span>
             </div>
           ))}
 

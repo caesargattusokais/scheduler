@@ -1,5 +1,6 @@
 // web/src/pages/NotificationsPage.tsx —— 通知告警闭环(4-1):webhook 订阅管理(写 ADMIN)+ 投递历史(读)。
 import { useEffect, useState } from 'react';
+import { fmtTime } from '../lib/format';
 import MultiSelect from '../components/MultiSelect';
 import Pager from '../components/Pager';
 import { Bell } from 'lucide-react';
@@ -312,7 +313,7 @@ export default function NotificationsPage() {
                           {STATUS_TEXT[n.status] ?? n.status}{n.attempts > 1 ? `(${n.attempts} 次)` : ''}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap text-xs text-slate-500">{n.createdAt ? new Date(n.createdAt).toLocaleString() : '—'}</td>
+                      <td className="whitespace-nowrap text-xs text-slate-500">{fmtTime(n.createdAt)}</td>
                     </tr>
                   );
                 })}

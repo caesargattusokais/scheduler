@@ -125,7 +125,7 @@ export default function App() {
             <div className="sidebar-operator">
               <div className="flex items-center gap-2 px-1">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold text-white"
-                  style={{ background: 'linear-gradient(135deg,#23a267,#12633d)' }}>
+                  style={{ background: 'var(--color-ink)' }}>
                   {meOp.name.slice(0, 1).toUpperCase()}
                 </span>
                 <div className="min-w-0 flex-1 leading-tight">
