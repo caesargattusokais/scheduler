@@ -6,6 +6,7 @@ import { ReconcileDecision, ReclaimableShard, Task } from '../api/types';
 import Pager from '../components/Pager';
 import { Scale } from 'lucide-react';
 import { PageHeader } from '../components/ui';
+import { fmtTime } from '../lib/format';
 
 const PAGE_SIZE = 20;
 
@@ -143,7 +144,7 @@ export default function ReconcilePage() {
                 <tbody>
                   {acts.map((a) => (
                     <tr key={a.id}>
-                      <td className="text-xs font-mono">{a.createdAt ?? '—'}</td>
+                      <td className="whitespace-nowrap text-xs tabular-nums">{fmtTime(a.createdAt)}</td>
                       <td>{PHASE_LABEL[a.phase] ?? a.phase}</td>
                       <td className="num">{a.targetType === 'execution' ? `exec #${a.targetId}` : `shard #${a.targetId}`}</td>
                       <td className="text-xs font-mono">{a.fromStatus ?? '—'} → {a.toStatus ?? '—'}</td>

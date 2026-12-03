@@ -6,6 +6,7 @@ import StatusBadge from '../components/StatusBadge';
 import Pager from '../components/Pager';
 import { RotateCw } from 'lucide-react';
 import { PageHeader } from '../components/ui';
+import { fmtTime } from '../lib/format';
 
 const PAGE_SIZE = 10;
 const STATUSES = ['DUE', 'RUNNING', 'SUCCESS', 'FAILED', 'ORPHANED', 'CANCELED'];
@@ -141,8 +142,8 @@ export default function ExecutionsPage() {
               <th>任务</th>
               <th>状态</th>
               <th className="num">分片</th>
-              <th className="num">attempt</th>
-              <th>startedAt</th>
+              <th className="num">重试</th>
+              <th>开始时间</th>
             </tr>
           </thead>
           <tbody>
@@ -156,7 +157,7 @@ export default function ExecutionsPage() {
                 <td><StatusBadge status={r.status} /></td>
                 <td className="num">{r.shardCount}</td>
                 <td className="num">{r.attempt}</td>
-                <td className="text-xs text-slate-500">{r.startedAt ?? '—'}</td>
+                <td className="whitespace-nowrap text-xs tabular-nums text-slate-500">{fmtTime(r.startedAt)}</td>
               </tr>
             ))}
             {rows.length === 0 && (

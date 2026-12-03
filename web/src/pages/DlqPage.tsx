@@ -114,7 +114,7 @@ export default function DlqPage() {
                 <th>任务</th>
                 <th className="num">idx</th>
                 <th>状态</th>
-                <th className="num">attempt</th>
+                <th className="num">重试</th>
                 <th>失败原因</th>
                 <th>入死信</th>
                 <th className="text-right">操作</th>

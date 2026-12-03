@@ -123,6 +123,11 @@ class AlertEngineTest {
     public List<AlertEpisodeView> findActive() { return Collections.emptyList(); }
     public List<AlertEpisodeView> findResolved(int limit, int offset) { return Collections.emptyList(); }
     public long countResolved() { return resolved.size(); }
+
+    // 认领是人工协作层,引擎不感知 —— Fake 里保持最小实现(引擎单测不覆盖 ack 行为)。
+    public Optional<AlertEpisodeView> findViewById(long id) { return Optional.empty(); }
+    public int ack(long id, String operator, java.time.Instant at) { ops.add("ack:" + id + ":" + operator); return 1; }
+    public int unack(long id) { ops.add("unack:" + id); return 1; }
   }
 
   /** 单测接线:Mocks 承重接口 + 内存 alert repo;按目标规则喂 SLO 信号。 */

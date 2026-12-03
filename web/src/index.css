@@ -2,183 +2,263 @@
 @import 'tailwindcss';
 
 /*
- * Scheduler 管理台设计系统 v2 — modern bento(参考 21st.dev shadcn 系美学)。
- * 设计语言:深色森林侧栏 + 浅色暖底内容区;分层阴影替代重边框;
- * 渐变品牌绿点缀;150ms 微交互(hover lift / active scale);
- * 徽章带状态圆点;骨架屏 shimmer;数字滚动(Ticker 组件配合)。
- * 类名与 v1 兼容:16 个页面无需改逻辑即可整体升级。
+ * Scheduler 管理台设计系统 v4 — mono editorial(参考 21st.dev @codeandchill Corbel)。
+ *
+ * 设计语言:
+ *  - 单色系:全站黑白灰(--color-accent 即近黑 ink),绿色仅表「正向」、红色仅表「负向」。
+ *  - 四底色卡片节奏:黑卡做视觉锚点 / 白卡 / 浅灰卡交替,而非满屏彩色图标。
+ *  - 大圆角(卡片 20px、热力块 7px、按钮全药丸)+ 巨型数字 + 紧字距标题。
+ *  - 灰度阶梯 + 斜纹填充替代彩色图表。
+ *  - 类名与 v1–v3 完全兼容:16 个页面无需改逻辑即可整体换肤。
  */
 
 @theme {
-  /* 品牌绿 */
-  --color-accent: #1d7347;        /* 主绿:按钮/激活态 */
-  --color-accent-strong: #175f3a; /* hover 深绿 */
-  --color-accent-soft: #e9f3ec;   /* 浅绿底:激活导航/表头 tint */
-  --color-accent-line: #cfe3d6;   /* 绿描边:聚焦环/分隔 */
-  --color-canvas: #f7f7f5;        /* 页面暖底 */
+  /* 主强调 = 近黑(ink)。全站 text-accent / bg-accent 随之统一为单色。 */
+  --color-accent: #131311;
+  --color-accent-strong: #000000;
+  --color-accent-soft: #efefea;
+  --color-accent-line: #dedeD6;
 
-  /* 深色森林侧栏 */
-  --color-forest: #0d1f14;
-  --color-forest-2: #12291a;
-  --color-forest-line: #24402f;
+  --color-ink: #131311;           /* 黑卡底 */
+  --color-canvas: #f2f2ee;        /* 暖灰画布 */
+  --color-surface: #ffffff;
+  --color-muted-surface: #e8e8e2; /* 浅灰卡片底 */
+  --color-hairline: #e2e2da;      /* 发丝线 */
+
+  --color-positive: #147a4b;      /* 正向(绿) */
+  --color-negative: #c0392b;      /* 负向(红) */
 }
 
 @layer base {
   body {
-    @apply bg-canvas text-slate-800 antialiased;
+    @apply bg-canvas text-stone-700 antialiased;
     font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif;
-    font-feature-settings: 'cv02', 'cv03', 'cv04';
+    font-size: 14px;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'ss01';
   }
-  ::selection { background: var(--color-accent-line); }
+  ::selection { background: #d8d8cf; }
+
+  /* 原生控件统一皮肤:下拉/日期/多行文本 */
+  select, input[type='date'], input[type='datetime-local'], textarea {
+    @apply rounded-[11px] border border-[color:var(--color-hairline)] bg-white px-3 text-[13.5px] text-stone-700 transition-all duration-150;
+    min-height: 36px;
+    box-shadow: 0 1px 1px rgb(16 24 40 / 0.03);
+  }
+  select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23777' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    padding-right: 34px;
+    cursor: pointer;
+  }
+  select:hover, input[type='date']:hover, textarea:hover { @apply border-stone-300; }
+  select:focus, input[type='date']:focus, textarea:focus {
+    @apply border-[color:var(--color-ink)] outline-none;
+    box-shadow: 0 0 0 3px rgb(19 19 17 / 0.10);
+  }
+  input[type='checkbox'], input[type='radio'] { accent-color: var(--color-ink); }
 }
 
 @layer components {
-  /* ============ 桌面外壳 ============ */
+  /* ============ 外壳 ============ */
   .shell { @apply flex min-h-screen; }
 
-  /* 深色侧栏:森林绿黑,细发丝分隔 */
   .sidebar {
-    @apply w-60 shrink-0 flex-col;
-    background: linear-gradient(180deg, var(--color-forest-2) 0%, var(--color-forest) 100%);
-    color: rgb(255 255 255 / 0.92);
+    @apply w-[230px] shrink-0 flex-col bg-canvas;
+    border-right: 1px solid var(--color-hairline);
   }
   .sidebar-brand {
-    @apply flex h-16 shrink-0 items-center gap-2.5 px-5 text-[15px] font-semibold tracking-tight text-white;
-    border-bottom: 1px solid var(--color-forest-line);
+    @apply flex h-14 shrink-0 items-center gap-2.5 px-4 text-[14px] font-semibold tracking-[-0.01em] text-stone-900;
   }
   .sidebar-brand-mark {
-    @apply flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white;
-    background: linear-gradient(135deg, #2ea36a 0%, #1d7347 60%, #14532d 100%);
-    box-shadow: 0 2px 8px rgb(46 163 106 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.25);
+    @apply flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[9px] text-[12.5px] font-bold text-white;
+    background: var(--color-ink);
+    box-shadow: 0 1px 2px rgb(16 24 40 / 0.25), inset 0 1px 0 rgb(255 255 255 / 0.14);
   }
-  .sidebar-group { @apply px-3 pt-4 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/35; }
-  .sidebar-nav { @apply flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-3; }
-  .sidebar-operator {
-    @apply flex flex-col gap-2 p-3;
-    border-top: 1px solid var(--color-forest-line);
-    background: rgb(0 0 0 / 0.18);
+  .sidebar-group {
+    @apply mb-1 mt-5 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-stone-400;
   }
+  .sidebar-nav { @apply flex flex-1 flex-col overflow-y-auto px-2.5 pb-3 pt-1; }
+  .sidebar-operator { @apply p-3; border-top: 1px solid var(--color-hairline); }
   .navlink {
-    @apply relative flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-white/65 transition-all duration-150;
-    &:hover { @apply bg-white/8 text-white; }
+    @apply flex items-center gap-2.5 rounded-full px-3 py-[7px] text-[13.5px] font-medium text-stone-600 transition-all duration-150;
+    &:hover { @apply bg-black/[0.045] text-stone-900; }
+    /* 激活态:黑底白字药丸(对齐 Corbel 顶部导航选中态) */
     &.active {
-      @apply bg-white/10 font-semibold text-white;
-      box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+      @apply bg-[color:var(--color-ink)] font-medium text-white;
+      box-shadow: 0 1px 2px rgb(16 24 40 / 0.18);
     }
-    /* 活跃指示条:左侧绿色光条 */
-    &.active::before {
-      content: '';
-      @apply absolute left-0 top-1/2 h-4 w-1 -translate-y-1/2 rounded-r-full;
-      background: #2ea36a;
-      box-shadow: 0 0 6px rgb(46 163 106 / 0.8);
-    }
+    &.active svg { color: #fff; }
   }
-  .navlink-icon { @apply flex h-5 w-5 items-center justify-center text-white/40; }
+  .navlink-icon { @apply flex h-5 w-5 items-center justify-center text-stone-400; }
 
-  .content { @apply min-w-0 flex-1 px-8 py-8; }
+  .content { @apply min-w-0 flex-1 px-9 py-8; }
   .page-head { @apply mb-6 flex items-start justify-between gap-4; }
-  .page-title { @apply text-[22px] font-semibold leading-tight tracking-tight text-slate-900; }
-  .page-sub { @apply mt-1 text-sm text-slate-500; }
+  /* 巨型标题:Corbel 的 32px 紧字距 */
+  .page-title { @apply text-[31px] font-semibold leading-none tracking-[-0.035em] text-stone-900; }
+  .page-sub { @apply mt-[9px] text-[13px] text-stone-500; }
 
-  /* 页面淡入 */
-  .page-fade { animation: pageFade 0.28s ease both; }
+  .page-fade { animation: pageFade 0.25s ease both; }
   @keyframes pageFade {
-    from { opacity: 0; transform: translateY(6px); }
+    from { opacity: 0; transform: translateY(4px); }
     to { opacity: 1; transform: translateY(0); }
   }
 
-  /* ============ bento 卡片:细边 + 分层柔影,hover 微浮起 ============ */
+  /* ============ 卡片:大圆角 + 发丝线 + 极淡阴影 ============ */
   .card {
-    @apply rounded-2xl border border-black/5 bg-white;
-    box-shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 2px 8px rgb(16 24 40 / 0.03);
+    @apply rounded-[20px] border bg-white;
+    border-color: var(--color-hairline);
+    box-shadow: 0 1px 2px rgb(16 24 40 / 0.035);
   }
   .card-pad { @apply p-5; }
   .card-hover {
     @apply transition-all duration-200;
-    &:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 4px 6px rgb(16 24 40 / 0.04), 0 12px 24px rgb(16 24 40 / 0.08);
-    }
+    &:hover { box-shadow: 0 2px 4px rgb(16 24 40 / 0.04), 0 10px 24px rgb(16 24 40 / 0.055); }
+  }
+  /* 黑卡:视觉锚点 */
+  .card-ink {
+    @apply rounded-[20px] text-white;
+    background: var(--color-ink);
+    box-shadow: 0 2px 4px rgb(16 24 40 / 0.10), 0 12px 28px rgb(16 24 40 / 0.14);
+  }
+  /* 浅灰卡:第三种底色,制造四色节奏 */
+  .card-muted {
+    @apply rounded-[20px];
+    background: var(--color-muted-surface);
+  }
+
+  /* ============ 统计卡内部排版(Corbel 语汇) ============ */
+  .stat-label { @apply flex items-center gap-1.5 text-[12.5px] font-medium text-stone-500; }
+  .stat-value {
+    @apply mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.035em] tabular-nums text-stone-900;
+  }
+  .stat-delta {
+    @apply inline-flex items-center gap-1 rounded-full px-1.5 py-[2px] text-[11px] font-semibold tabular-nums;
+  }
+  .stat-delta-up { color: var(--color-positive); background: rgb(20 122 75 / 0.10); }
+  .stat-delta-down { color: var(--color-negative); background: rgb(192 57 43 / 0.10); }
+  .stat-delta-flat { @apply bg-black/[0.05] text-stone-500; }
+  /* 卡片底部小链接(制造层次) */
+  .card-foot {
+    @apply mt-4 flex items-center justify-between border-t pt-3 text-[12px] font-medium;
+    border-color: rgb(0 0 0 / 0.07);
+  }
+  .card-foot-ink { border-color: rgb(255 255 255 / 0.14); }
+
+  /* ============ 分段控件(药丸) ============ */
+  .seg {
+    @apply inline-flex items-center gap-0.5 rounded-full p-[3px];
+    background: var(--color-muted-surface);
+  }
+  .seg-item {
+    @apply rounded-full px-3 py-[5px] text-[12.5px] font-medium text-stone-500 transition-all duration-150;
+    &:hover { @apply text-stone-800; }
+  }
+  .seg-item-active {
+    @apply bg-white text-stone-900;
+    box-shadow: 0 1px 2px rgb(16 24 40 / 0.10);
   }
 
   /* ============ 表格 ============ */
   .table-wrap {
-    @apply overflow-x-auto rounded-2xl border border-black/5 bg-white;
-    box-shadow: 0 1px 2px rgb(16 24 40 / 0.04);
+    @apply overflow-x-auto rounded-[20px] border bg-white;
+    border-color: var(--color-hairline);
+    box-shadow: 0 1px 2px rgb(16 24 40 / 0.035);
   }
-  .table { @apply w-full border-collapse text-sm; }
+  .table { @apply w-full border-collapse text-[13px]; }
   .table thead th {
-    @apply border-b border-black/5 bg-slate-50/80 px-3.5 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400;
+    @apply border-b bg-transparent px-3.5 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-[0.09em] text-stone-400;
+    border-color: var(--color-hairline);
   }
-  .table tbody td { @apply border-b border-black/[0.04] px-3.5 py-2.5 text-slate-700 transition-colors; }
+  .table tbody td { @apply border-b border-[color:var(--color-hairline)]/60 px-3.5 py-[11px] align-middle text-stone-700; }
   .table tbody tr:last-child td { @apply border-b-0; }
-  .table tbody tr:hover td { @apply bg-accent-soft/40; }
+  .table tbody tr { @apply transition-colors; }
+  .table tbody tr:hover td { @apply bg-black/[0.018]; }
   .table .num { @apply text-right tabular-nums; }
+  /* 首列若是数字(id/批次号),收窄到内容宽度——否则会被撑成一条空白走廊 */
+  .table th:first-child.num, .table td:first-child.num { @apply w-[1%] whitespace-nowrap; }
 
-  /* ============ 按钮:150ms 微交互,active 轻压 ============ */
+  /* ============ 按钮:全药丸 ============ */
+  .btn {
+    @apply inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium transition-all duration-150 active:scale-[0.98];
+  }
   .btn-primary {
-    @apply inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium text-white transition-all duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
-    background: linear-gradient(135deg, #218050 0%, var(--color-accent) 100%);
-    box-shadow: 0 1px 2px rgb(16 24 40 / 0.1), inset 0 1px 0 rgb(255 255 255 / 0.15);
-    &:hover:not(:disabled) { filter: brightness(1.06); box-shadow: 0 2px 6px rgb(29 115 71 / 0.35); }
+    @apply inline-flex h-9 items-center gap-1.5 rounded-full bg-[color:var(--color-ink)] px-4 text-[13px] font-medium text-white transition-all duration-150 active:scale-[0.98] disabled:cursor-not-allowed;
+    box-shadow: 0 1px 2px rgb(16 24 40 / 0.18), inset 0 1px 0 rgb(255 255 255 / 0.08);
+    &:hover:not(:disabled) { background: #000; }
+    &:disabled { @apply bg-stone-200 text-stone-400; box-shadow: none; }
   }
   .btn-secondary {
-    @apply inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition-all duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
-    box-shadow: 0 1px 2px rgb(16 24 40 / 0.04);
-    &:hover:not(:disabled) { @apply border-slate-300 bg-slate-50 text-slate-900; }
+    @apply inline-flex h-9 items-center gap-1.5 rounded-full border bg-white px-4 text-[13px] font-medium text-stone-700 transition-all duration-150 active:scale-[0.98] disabled:cursor-not-allowed;
+    border-color: var(--color-hairline);
+    box-shadow: 0 1px 1px rgb(16 24 40 / 0.03);
+    &:hover:not(:disabled) { @apply border-stone-300 bg-stone-50; }
+    &:disabled { @apply text-stone-300; }
   }
   .btn-danger {
-    @apply inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2 text-sm font-medium text-red-600 transition-all duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
-    &:hover:not(:disabled) { @apply border-red-300 bg-red-50; }
+    @apply inline-flex h-9 items-center gap-1.5 rounded-full border border-red-200 bg-white px-4 text-[13px] font-medium text-red-600 transition-all duration-150 hover:border-red-300 hover:bg-red-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-ghost {
-    @apply inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition-all duration-150 hover:bg-slate-100 hover:text-slate-900 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[13px] font-medium text-stone-500 transition-colors duration-150 hover:bg-black/[0.05] hover:text-stone-900 disabled:cursor-not-allowed disabled:opacity-40;
   }
 
   /* ============ 表单 ============ */
   .input {
-    @apply rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 transition-all duration-150 placeholder-slate-400;
-    box-shadow: 0 1px 2px rgb(16 24 40 / 0.04);
-    &:hover { @apply border-slate-300; }
-    &:focus { @apply border-accent outline-none; box-shadow: 0 0 0 3px var(--color-accent-line); }
+    @apply h-9 rounded-[11px] border bg-white px-3 text-[13.5px] text-stone-700 transition-all duration-150 placeholder-stone-400;
+    border-color: var(--color-hairline);
+    box-shadow: 0 1px 1px rgb(16 24 40 / 0.03);
+    &:hover { @apply border-stone-300; }
+    &:focus { @apply border-[color:var(--color-ink)] outline-none; box-shadow: 0 0 0 3px rgb(19 19 17 / 0.10); }
   }
-  .label { @apply text-xs font-medium text-slate-600; }
+  .label { @apply text-[12px] font-medium text-stone-500; }
   .field { @apply flex flex-col gap-1.5; }
   .toolbar {
-    @apply mb-5 flex flex-wrap items-end gap-3 rounded-2xl border border-black/5 bg-white p-4;
-    box-shadow: 0 1px 2px rgb(16 24 40 / 0.04);
+    @apply mb-4 flex flex-wrap items-end gap-3 rounded-[20px] border bg-white px-4 py-3;
+    border-color: var(--color-hairline);
+    box-shadow: 0 1px 2px rgb(16 24 40 / 0.03);
   }
+  .toolbar select { min-width: 110px; }
 
-  /* ============ 徽章:状态 tinted pill + 状态圆点 ============ */
-  .badge { @apply inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium; }
-  .badge::before {
-    content: '';
-    @apply h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-70;
-  }
+  /* ============ 徽章:圆点 + 灰度优先,语义色仅状态 ============ */
+  .badge { @apply inline-flex items-center gap-1.5 rounded-full px-2 py-[2px] text-[11px] font-medium; }
+  .badge::before { content: ''; @apply h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-75; }
   .badge-blue   { @apply bg-blue-50 text-blue-700; }
-  .badge-green  { @apply bg-accent-soft text-accent; }
+  .badge-green  { @apply bg-emerald-50 text-emerald-700; }
   .badge-amber  { @apply bg-amber-50 text-amber-700; }
   .badge-red    { @apply bg-red-50 text-red-700; }
-  .badge-slate  { @apply bg-slate-100 text-slate-600; }
+  .badge-slate  { @apply bg-black/[0.05] text-stone-600; }
   .badge-violet { @apply bg-violet-50 text-violet-700; }
 
-  /* ============ 指标卡(bento 单格):左上角渐变描边顶部 ============ */
+  /* ============ 指标卡 ============ */
   .metric-card {
-    @apply relative rounded-2xl border border-black/5 bg-white p-5 transition-all duration-200;
-    box-shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 2px 8px rgb(16 24 40 / 0.03);
-    &:hover { transform: translateY(-2px); box-shadow: 0 4px 6px rgb(16 24 40 / 0.04), 0 12px 24px rgb(16 24 40 / 0.08); }
+    @apply relative rounded-[20px] border bg-white p-[18px] transition-all duration-200;
+    border-color: var(--color-hairline);
+    box-shadow: 0 1px 2px rgb(16 24 40 / 0.035);
+    &:hover { box-shadow: 0 2px 4px rgb(16 24 40 / 0.04), 0 10px 24px rgb(16 24 40 / 0.055); }
   }
-  .metric-value { @apply mt-1.5 text-[32px] font-semibold leading-none tabular-nums tracking-tight text-slate-900; }
-  .metric-unit { @apply ml-1 text-sm font-normal text-slate-500; }
+  .metric-value { @apply mt-2 text-[30px] font-semibold leading-none tracking-[-0.035em] text-stone-900 tabular-nums; }
+  .metric-unit { @apply ml-1.5 text-[13px] font-normal tracking-normal text-stone-400; }
   .metric-icon {
-    @apply flex h-9 w-9 items-center justify-center rounded-xl;
-    background: var(--color-accent-soft);
-    color: var(--color-accent);
+    @apply flex h-8 w-8 items-center justify-center rounded-full;
+    background: var(--color-muted-surface);
+    color: var(--color-ink);
   }
+
+  /* KPI 小药丸(页头右侧) */
+  .kpi-chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border bg-white px-2.5 py-1 text-[12px] font-medium text-stone-600;
+    border-color: var(--color-hairline);
+    box-shadow: 0 1px 1px rgb(16 24 40 / 0.03);
+  }
+  .kpi-dot { @apply h-1.5 w-1.5 rounded-full; }
+
+  /* ============ 热力块(Corbel 灰度阶梯) ============ */
+  .heat-cell { @apply h-[30px] w-full rounded-[7px]; }
 
   /* ============ 骨架屏 shimmer ============ */
   .skeleton {
-    @apply relative overflow-hidden rounded-lg bg-slate-100;
+    @apply relative overflow-hidden rounded-md bg-black/[0.06];
     &::after {
       content: '';
       @apply absolute inset-0;
@@ -191,28 +271,37 @@
     to { transform: translateX(100%); }
   }
 
-  /* ============ 渐变品牌横幅(dashboard hero) ============ */
-  .hero-band {
-    @apply relative overflow-hidden rounded-2xl px-6 py-5 text-white;
-    background:
-      radial-gradient(ellipse 70% 90% at 85% 20%, rgb(255 255 255 / 0.12) 0%, transparent 55%),
-      linear-gradient(120deg, #1d7347 0%, #14532d 70%, #0c3f24 100%);
-    box-shadow: 0 4px 16px rgb(20 83 45 / 0.25);
-  }
-
-  /* ============ 登录/注册:左右分屏 ============ */
-  .auth-split { @apply grid min-h-screen grid-cols-1 lg:grid-cols-[5fr_7fr]; }
+  /* ============ 登录/注册:mono 分屏 ============ */
+  .auth-split { @apply grid min-h-screen grid-cols-1 lg:grid-cols-[46fr_54fr]; }
   .auth-brand {
-    @apply relative hidden flex-col justify-between overflow-hidden p-10 text-white lg:flex;
+    @apply relative hidden flex-col justify-between overflow-hidden p-12 text-white lg:flex;
     background:
-      radial-gradient(ellipse 80% 60% at 20% 10%, rgb(255 255 255 / 0.14) 0%, transparent 60%),
-      radial-gradient(ellipse 60% 50% at 80% 90%, rgb(255 255 255 / 0.08) 0%, transparent 55%),
-      linear-gradient(160deg, #1d7347 0%, #14532d 55%, #0c3f24 100%);
+      radial-gradient(ellipse 70% 55% at 15% 8%, rgb(255 255 255 / 0.10) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 40% at 85% 92%, rgb(255 255 255 / 0.05) 0%, transparent 55%),
+      linear-gradient(168deg, #1f1f1c 0%, #141412 55%, #0a0a09 100%);
+  }
+  /* 极淡工程网格:让整块黑面有材质而非死黑 */
+  .auth-brand::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+    background-size: 46px 46px;
+    -webkit-mask-image: radial-gradient(ellipse 85% 70% at 28% 42%, #000 0%, transparent 78%);
+    mask-image: radial-gradient(ellipse 85% 70% at 28% 42%, #000 0%, transparent 78%);
   }
   .auth-pane { @apply flex items-center justify-center bg-canvas p-8; }
   .auth-card {
-    @apply w-full max-w-sm rounded-2xl border border-black/5 bg-white p-8;
-    box-shadow: 0 4px 6px rgb(16 24 40 / 0.04), 0 16px 40px rgb(16 24 40 / 0.08);
-    animation: pageFade 0.28s ease both;
+    @apply w-full max-w-[400px] rounded-[24px] border bg-white p-9;
+    border-color: var(--color-hairline);
+    animation: pageFade 0.3s ease both;
+    box-shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 16px 40px rgb(16 24 40 / 0.07);
   }
 }
+
+/* 隐藏滚动条但保留滚动 */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

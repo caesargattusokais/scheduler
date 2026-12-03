@@ -1,4 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { fmtTime } from '../lib/format';
 import { listEvents, postEvent } from '../api/client';
 import { InboundEvent } from '../api/types';
 import Pager from '../components/Pager';
@@ -77,7 +78,7 @@ export default function EventsPage() {
       <div className="table-wrap">
         <table className="table">
           <thead>
-            <tr><th>ID</th><th>路由</th><th>状态</th><th>Payload</th><th>任务</th><th>执行</th><th>创建</th></tr>
+            <tr><th className="num">ID</th><th>路由</th><th>状态</th><th>Payload</th><th className="num">任务</th><th className="num">执行</th><th>创建</th></tr>
           </thead>
           <tbody>
             {events.map((e) => (
@@ -90,7 +91,7 @@ export default function EventsPage() {
                 <td className="max-w-56"><code className="text-xs text-slate-500 break-all">{e.payload ?? '-'}</code></td>
                 <td className="num">{e.taskId ?? '-'}</td>
                 <td className="num">{e.executionId ?? '-'}</td>
-                <td className="num whitespace-nowrap text-xs text-slate-500">{e.createdAt ? new Date(e.createdAt).toLocaleString() : '-'}</td>
+                <td className="num whitespace-nowrap text-xs text-slate-500">{fmtTime(e.createdAt)}</td>
               </tr>
             ))}
             {events.length === 0 && (

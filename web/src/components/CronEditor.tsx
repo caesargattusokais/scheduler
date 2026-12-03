@@ -48,7 +48,7 @@ export default function CronEditor({ value, onChange }: {
       <div className="flex flex-wrap gap-1">
         {PRESETS.map((p) => (
           <button key={p.cron} type="button"
-            className="rounded border border-slate-200 px-1.5 py-0.5 text-xs text-slate-500 hover:border-indigo-300 hover:text-indigo-600"
+            className="rounded-md border border-stone-200 bg-white px-2 py-[3px] text-[11px] font-medium text-stone-500 transition-colors hover:border-accent-line hover:bg-accent-soft hover:text-accent"
             onClick={() => onChange(p.cron)}>
             {p.name}
           </button>

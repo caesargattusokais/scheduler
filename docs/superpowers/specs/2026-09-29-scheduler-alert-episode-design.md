@@ -177,6 +177,45 @@ partial unique 保证任意时刻每个 key 至多 1 个活跃 episode;RESOLVED 
 ### 控制器
 `AlertsController`(`/api/v1/alerts`,`RequestParam limit/offset` + Paging 信封);读开放(与审计读一致,`CurrentOperator` 拦截器仅收口写端点)。查询 left-join `app_task`/`app_dag` 补 `targetName`,缺名回落 `targetType:targetId`。
 
+### `POST /api/v1/alerts/{id}/ack` · `POST /api/v1/alerts/{id}/unack`(V34 人工协作层)
+
+**为什么只有「认领」没有「手动解决」**:`status` 的 PENDING→OPEN→RESOLVED 由 `AlertEngine` 按信号独占推进
+(`AlertEngine.java:196` `handle()`)。人工置 RESOLVED 会被下一拍 `findActiveByKey` 判为「该 key 无活跃行」
+而重新 `insert` 一条新 PENDING —— 告警当场复活,历史还断成两截。比不处理更糟。
+所以人工干预只落在「谁在处理」这一维:
+
+| 列(V34 `alert_episode`) | 含义 |
+|---|---|
+| `acked_by` | 认领人名字。冗余存名而非外键:操作者可能被停用/改名,历史卡片仍要显示当初谁接的 |
+| `acked_at` | 认领时刻。UI 据此算「已认领 12m」,长时间没人动时运维自己判断要不要接手 |
+
+引擎的 `UPDATE` 语句不含这两列(`JdbcAlertRepository.update()` 的 SET 列表),故认领标记会一路跟随该 episode
+直到它 RESOLVED(随历史归档);或因 PENDING 未确认回落被 `deleteByKey` 连人带标记一起清掉
+(从未确认过的告警消失,认领作废符合直觉)。
+
+请求与响应:
+
+```json
+POST /api/v1/alerts/1/ack     {"takeover": true}   // takeover 可省略,缺省=false
+POST /api/v1/alerts/1/unack
+→ 200 AlertEpisodeView（新增 ackedBy / ackedAt 两字段）
+```
+
+语义:
+
+- **幂等**:同一人重复认领 → 200 原样返回,不追加审计;本就无人认领时 `unack` 同样幂等。
+- **409**:已被他人认领且未带 `takeover=true`(message 点名持有人,前端据此显示「已被 bob 认领 · 接手」);
+  或该 episode 已 RESOLVED(历史不可再改)。
+- **404**:id 不存在。**401**:无有效会话(写端点由 `OperatorInterceptor` 统一把关,OPERATOR 即可)。
+- **审计**:`alert.ack`(meta 含 `takeover`、接手时的 `previousHolder`)、`alert.unack`(`previousHolder`),
+  目标类型 `TargetType.ALERT` → `app_audit.target_type='alert'`。
+
+配套前端合约:`AlertsPage` 按 `ackedBy` 把告警分成「待认领 / 处理中」两组;卡片动作为
+「**认领** · 去排查」(未认领)或「**解除**/**接手** · 去排查」(已认领)。
+「去排查」跳转到信号所属页(DLQ 重放、任务恢复、对账触发…)做真正的修复,是认领之后的**辅助**动作 ——
+它不再冒充「处理」按钮(此前把纯跳转命名为「处理」,操作流程上是倒置的:先跳走,却没有任何地方记下
+「这条我接了」,同事之间会重复排查同一件事)。
+
 ---
 
 ## 8. 前端重做

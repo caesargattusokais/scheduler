@@ -36,6 +36,7 @@ export default function TasksPage() {
   const [trigType, setTrigType] = useState<TrigType>('cron');
   const [routePick, setRoutePick] = useState(''); // 事件路由下拉的暂存选中值(选中即加入标签并复位)
   const [routeOptions, setRouteOptions] = useState<string[]>([]); // 系统真实出现过的 route key 候选
+  const [showForm, setShowForm] = useState(false); // 新建/编辑表单折叠:默认收起,表格优先
 
   const refresh = useCallback(() => {
     listTasks({
@@ -67,11 +68,12 @@ export default function TasksPage() {
     try {
       if (editId === null) await createTask(form);
       else await updateTask(editId, { ...form, paused: tasks.find((t) => t.id === editId)?.paused });
-      setForm(EMPTY); setEditId(null); setErr(null); refresh();
+      setForm(EMPTY); setEditId(null); setErr(null); setShowForm(false); refresh();
     } catch (x) { setErr(String(x)); }
   }
   function beginEdit(t: Task) {
     setEditId(t.id);
+    setShowForm(true);
     // 触发时钟三选一:cron 非空 → cron;intervalSeconds 非空 → interval;否则事件触发(eventRoutes 非空)。
     setTrigType(t.cron ? 'cron' : t.intervalSeconds ? 'interval' : 'event');
     setForm({ name: t.name, handlerRef: t.handlerRef, cron: t.cron, shardCount: t.shardCount,
@@ -111,7 +113,15 @@ export default function TasksPage() {
   return (
     <div>
       <PageHeader icon={LayoutGrid} title="任务" sub="任务定义、手动触发与单任务重跑"
-        actions={total > 0 ? <span className="text-sm text-slate-500">共 {total} 个任务</span> : undefined} />
+        actions={
+          <div className="flex items-center gap-2">
+            {total > 0 && <span className="kpi-chip">共 <span className="font-semibold text-slate-900">{total}</span> 个任务</span>}
+            <button className="btn-primary" type="button"
+              onClick={() => { setShowForm((v) => !v); if (showForm) { setForm(EMPTY); setEditId(null); } }}>
+              {showForm ? '收起表单' : '+ 新建任务'}
+            </button>
+          </div>
+        } />
 
       {err && <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{err}</div>}
 
@@ -129,10 +139,20 @@ export default function TasksPage() {
             <option value="false">启用</option>
           </select>
         </label>
+        {/* 右侧收口:筛选有变动时才给「清空」,否则只显示计数——避免工具栏后半段空荡 */}
+        <div className="ml-auto flex items-center gap-2 pb-0.5">
+          <span className="text-[12px] text-stone-400">共 <span className="font-medium tabular-nums text-stone-600">{total}</span> 个任务</span>
+          {(name !== '' || paused !== '') && (
+            <button type="button" className="btn-ghost h-7" onClick={() => { setName(''); setPaused(''); setOffset(0); }}>
+              清空筛选
+            </button>
+          )}
+        </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="card mb-5 p-4">
-        <h2 className="mb-3 text-sm font-semibold text-slate-900">
+      {(showForm || editId !== null) && (
+      <form onSubmit={handleSubmit} className="card mb-4 p-4 page-fade">
+        <h2 className="mb-3 text-[13px] font-semibold text-slate-900">
           {editId === null ? '新建任务' : `编辑任务 #${editId}`}
         </h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -216,9 +236,9 @@ export default function TasksPage() {
                 {form.eventRoutes && form.eventRoutes.length > 0 && (
                   <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
                     {form.eventRoutes.map((r) => (
-                      <span key={r} className="inline-flex items-center gap-1 rounded bg-indigo-50 px-2 py-0.5 font-mono text-xs text-indigo-700">
+                      <span key={r} className="inline-flex items-center gap-1 rounded-md bg-accent-soft px-2 py-0.5 font-mono text-[11px] text-accent">
                         {r}
-                        <button type="button" className="text-indigo-400 hover:text-indigo-700" title={`移除 ${r}`}
+                        <button type="button" className="text-accent/50 hover:text-accent-strong" title={`移除 ${r}`}
                           onClick={() => setForm({ ...form, eventRoutes: form.eventRoutes!.filter((x) => x !== r) })}>✕</button>
                       </span>
                     ))}
@@ -258,16 +278,18 @@ export default function TasksPage() {
           </div>
         <div className="mt-3 flex items-center gap-2">
           <button type="submit" className="btn-primary">{editId === null ? '创建任务' : '保存修改'}</button>
-          {editId !== null && (
-            <button type="button" className="btn-secondary" onClick={() => { setForm(EMPTY); setEditId(null); }}>取消编辑</button>
-          )}
+          <button type="button" className="btn-secondary"
+            onClick={() => { setForm(EMPTY); setEditId(null); setShowForm(false); }}>
+            {editId !== null ? '取消编辑' : '收起'}
+          </button>
         </div>
       </form>
+      )}
 
       <div className="table-wrap">
         <table className="table">
           <thead>
-            <tr><th>ID</th><th>名称</th><th>触发</th><th className="num">分片</th><th>状态</th><th>操作</th></tr>
+            <tr><th className="num">ID</th><th>名称</th><th>触发</th><th className="num">分片</th><th>状态</th><th>操作</th></tr>
           </thead>
           <tbody>
             {tasks.map((t) => (
@@ -280,13 +302,13 @@ export default function TasksPage() {
                 <td className="num">{t.shardCount}</td>
                 <td>{t.paused ? <span className="badge badge-slate">暂停</span> : <span className="badge badge-green">启用</span>}</td>
                 <td className="whitespace-nowrap">
-                  <div className="flex gap-1">
-                    <button className="btn-secondary" onClick={() => act(() => (t.paused ? resumeTask(t.id) : pauseTask(t.id)))}>
+                  <div className="flex items-center gap-0.5">
+                    <button className="btn-ghost" onClick={() => act(() => (t.paused ? resumeTask(t.id) : pauseTask(t.id)))}>
                       {t.paused ? '启用' : '暂停'}
                     </button>
                     <button className="btn-ghost" onClick={() => act(() => triggerTask(t.id))}>触发</button>
                     <button className="btn-ghost" onClick={() => beginEdit(t)}>编辑</button>
-                    <button className="btn-ghost text-red-600" onClick={() => doDelete(t)}>删除</button>
+                    <button className="btn-ghost text-red-600 hover:bg-red-50 hover:text-red-700" onClick={() => doDelete(t)}>删除</button>
                   </div>
                 </td>
               </tr>

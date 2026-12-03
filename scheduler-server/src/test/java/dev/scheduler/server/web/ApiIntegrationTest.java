@@ -893,9 +893,11 @@ class ApiIntegrationTest {
   @Test void deleteTask_hasExecution_rejected409() throws Exception {
     long id = postTask("del-blocked");
     triggerParent(id); // 建 1 轮执行 → 任务有了子记录
+    // 断言 body 的 message 而非 HTTP reason phrase:reason 在 HTTP/2 不存在、还会被容器编码,
+    // 且真正展示给用户的是 body —— 与 ApiExceptionHandler 的 {message} 契约一致。
     mvc.perform(delete("/api/v1/tasks/" + id))
         .andExpect(status().isConflict())
-        .andExpect(status().reason(org.hamcrest.Matchers.containsString("执行记录")));
+        .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("执行记录")));
     mvc.perform(get("/api/v1/tasks/" + id))
         .andExpect(status().isOk()); // 任务仍在
   }
@@ -3296,6 +3298,108 @@ class ApiIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.total").value(0))
         .andExpect(jsonPath("$.items.length()").value(0));
+  }
+
+  // ---- 告警认领(ack)/ 解除认领:POST /alerts/{id}/ack|unack(写端,OPERATOR 即可)----
+
+  /** 直插一条活跃告警行取 id(镜像本类直种子手法;target_type='none' 走全局规则形状)。 */
+  private long seedOpenAlert(String key, String severity, String status) {
+    return jdbc.queryForObject("INSERT INTO alert_episode(key, rule, target_type, severity, status,"
+        + " sample_count, value, opened_at, opened_value)"
+        + " VALUES (?, 'dlq-depth', 'none', ?, ?, 3, '7', now(), '7') RETURNING id",
+        Long.class, key, severity, status);
+  }
+
+  /** 认领:落 acked_by/acked_at + 写 alert.ack 审计 + **status 不变**(人工不得碰引擎状态机);
+   *  自己重复认领幂等,不产生第二条审计。 */
+  @Test
+  void alertAck_marksHolderKeepsStatusAndAuditsOnce() throws Exception {
+    long id = seedOpenAlert("ack:ok", "critical", "OPEN");
+
+    mvc.perform(post("/api/v1/alerts/" + id + "/ack"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.ackedBy").value("alice"))
+        .andExpect(jsonPath("$.ackedAt").isNotEmpty())
+        .andExpect(jsonPath("$.status").value("OPEN"));
+
+    assertEquals(1L, jdbc.queryForObject(
+        "SELECT count(*) FROM app_audit WHERE action='alert.ack' AND target_type='alert' AND target_id=?",
+        Long.class, id), "认领须留一条可追溯审计");
+
+    // 幂等:再点一次不出错、不重复审计
+    mvc.perform(post("/api/v1/alerts/" + id + "/ack")).andExpect(status().isOk());
+    assertEquals(1L, jdbc.queryForObject(
+        "SELECT count(*) FROM app_audit WHERE action='alert.ack' AND target_id=?", Long.class, id),
+        "同一人重复认领不得刷出多条审计");
+  }
+
+  /** 他人已认领 → 409 并点名持有人(前端据此显示「已被 bob 认领 · 接手」);显式 takeover 才允许覆盖。 */
+  @Test
+  void alertAck_otherHolderNeedsExplicitTakeover() throws Exception {
+    long id = seedOpenAlert("ack:conflict", "high", "OPEN");
+
+    mvc.perform(post("/api/v1/alerts/" + id + "/ack").cookie(session(BOB_TOKEN)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.ackedBy").value("bob"));
+
+    // alice(默认 cookie)无 takeover → 409,message 点名 bob
+    mvc.perform(post("/api/v1/alerts/" + id + "/ack"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("bob")));
+    assertEquals("bob", jdbc.queryForObject(
+        "SELECT acked_by FROM alert_episode WHERE id=?", String.class, id), "冲突时不得改持有人");
+
+    // 显式接手 → 覆盖为 alice,审计记 previousHolder
+    mvc.perform(post("/api/v1/alerts/" + id + "/ack")
+            .contentType(MediaType.APPLICATION_JSON).content("{\"takeover\":true}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.ackedBy").value("alice"));
+    assertEquals(1L, jdbc.queryForObject(
+        "SELECT count(*) FROM app_audit WHERE action='alert.ack' AND target_id=?"
+            + " AND meta->>'previousHolder'='bob'", Long.class, id), "接手须留痕原持有人");
+  }
+
+  /** 解除认领:清空持有人 + 写 alert.unack 审计;无人认领时幂等返回 200。 */
+  @Test
+  void alertUnack_clearsHolderAndAudits() throws Exception {
+    long id = seedOpenAlert("ack:clear", "medium", "OPEN");
+    mvc.perform(post("/api/v1/alerts/" + id + "/ack").cookie(session(BOB_TOKEN))).andExpect(status().isOk());
+
+    mvc.perform(post("/api/v1/alerts/" + id + "/unack"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.ackedBy").value(org.hamcrest.Matchers.nullValue()));
+    assertEquals(1L, jdbc.queryForObject(
+        "SELECT count(*) FROM app_audit WHERE action='alert.unack' AND target_id=?", Long.class, id));
+
+    // 幂等:再解除一次不报错、不追加审计
+    mvc.perform(post("/api/v1/alerts/" + id + "/unack")).andExpect(status().isOk());
+    assertEquals(1L, jdbc.queryForObject(
+        "SELECT count(*) FROM app_audit WHERE action='alert.unack' AND target_id=?", Long.class, id));
+  }
+
+  /** 404(不存在)与 409(已恢复):已归档的处置记录不可再改 —— 否则复盘据被篡改。 */
+  @Test
+  void alertAck_missingIs404AndResolvedIs409() throws Exception {
+    mvc.perform(post("/api/v1/alerts/999999/ack"))
+        .andExpect(status().isNotFound());
+
+    long id = seedOpenAlert("ack:done", "high", "RESOLVED");
+    mvc.perform(post("/api/v1/alerts/" + id + "/ack"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("已恢复")));
+    mvc.perform(post("/api/v1/alerts/" + id + "/unack"))
+        .andExpect(status().isConflict());
+    assertNull(jdbc.queryForObject("SELECT acked_by FROM alert_episode WHERE id=?", String.class, id),
+        "已恢复行不得被写上认领人");
+  }
+
+  /** 匿名(mallory 会话未播种 → 解析为匿名)→ 401:认领是写操作,不允许只读访客代签。 */
+  @Test
+  void alertAck_anonymousIs401() throws Exception {
+    long id = seedOpenAlert("ack:anon", "high", "OPEN");
+    mvc.perform(post("/api/v1/alerts/" + id + "/ack").cookie(session(MALLORY_TOKEN)))
+        .andExpect(status().isUnauthorized());
+    assertNull(jdbc.queryForObject("SELECT acked_by FROM alert_episode WHERE id=?", String.class, id));
   }
 
   // ---- 4-2 执行 SLO 指标:DB 快照聚合(父延迟 p50/p95、分片均长、per-task 吞吐/成功率、近窗失败细分) ----

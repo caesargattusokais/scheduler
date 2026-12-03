@@ -360,6 +360,43 @@ export const listAlertEpisodes = (): Promise<AlertEpisodeView[]> =>
 export const listAlertHistory = (p: { limit?: number; offset?: number } = {}): Promise<Page<AlertEpisodeView>> =>
   req<Page<AlertEpisodeView>>(`/api/v1/alerts/history${qstr(p)}`);
 
+/** 写操作错误:告警端点的 409 message 已是可直接展示的中文(「该告警已被 bob 认领」),
+ *  优先透出;无 message 才按状态码兜底。区别于 authError 里的英文文案映射表。 */
+async function actionError(res: Response): Promise<Error> {
+  let serverMsg = '';
+  try {
+    const body = (await res.json()) as { message?: string };
+    if (body && typeof body.message === 'string' && body.message) serverMsg = body.message;
+  } catch { /* 非 JSON 体,忽略走兜底 */ }
+  const fallback: Record<number, string> = {
+    401: '登录已失效,请重新登录',
+    404: '该告警不存在或已被清理',
+    409: '告警状态已变化,请刷新后重试',
+  };
+  return new Error(serverMsg || fallback[res.status] || `操作失败(HTTP ${res.status})`);
+}
+
+/**
+ * 认领告警(标记「谁在处理」)。这不是「解决」——告警是否恢复仍由后端 AlertEngine 按真实信号判定。
+ * takeover=true 表示从别人手里接手;已被他人认领且未显式接手时后端返回 409,message 里点名持有人。
+ */
+export const ackAlert = async (id: number, takeover = false): Promise<AlertEpisodeView> => {
+  const res = await fetch(`/api/v1/alerts/${id}/ack`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ takeover }),
+  });
+  if (!res.ok) throw await actionError(res);
+  return res.json() as Promise<AlertEpisodeView>;
+};
+
+/** 解除认领(放弃处理 / 处理完但信号尚未回落)。幂等:本就无人认领时后端原样返回。 */
+export const unackAlert = async (id: number): Promise<AlertEpisodeView> => {
+  const res = await fetch(`/api/v1/alerts/${id}/unack`, { method: 'POST' });
+  if (!res.ok) throw await actionError(res);
+  return res.json() as Promise<AlertEpisodeView>;
+};
+
 // ---- 运行时设置(热键,DB 覆盖重载):GET 列全部;PUT 改值(ADMIN,写记审计) ----
 /** 列出全部运行时热键:包含默认值与 DB 覆盖来源/操作者/时间(读侧全量展示)。 */
 export const listRuntimeConfig = (): Promise<RuntimeConfigEntry[]> =>
