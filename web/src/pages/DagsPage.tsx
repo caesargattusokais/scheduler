@@ -282,9 +282,9 @@ export default function DagsPage() {
 
       {/* 工作流列表:一眼看清每个工作流是干嘛的 */}
       <div className="table-wrap mb-4">
-        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-2">
-          <span className="text-sm font-semibold text-slate-700">工作流列表</span>
-          <span className="text-xs text-slate-400">{dags.length} 个 — 点一行查看它的批次与流程</span>
+        <div className="flex items-center justify-between border-b border-stone-100 px-4 py-2.5">
+          <span className="text-[13px] font-semibold text-slate-800">工作流列表</span>
+          <span className="text-[11.5px] text-stone-400">{dags.length} 个 — 点一行查看它的批次与流程</span>
         </div>
         <table className="table">
           <thead>
@@ -300,7 +300,7 @@ export default function DagsPage() {
                 <tr
                   key={d.id}
                   onClick={() => { setSelected(d.id); setDetail(null); setRunsOffset(0); }}
-                  className={`cursor-pointer transition-colors hover:bg-slate-50 ${selected === d.id ? 'bg-indigo-50/60' : ''}`}
+                  className={`cursor-pointer transition-colors hover:bg-stone-50 ${selected === d.id ? 'bg-accent-soft/60' : ''}`}
                 >
                   <td>
                     <div className="font-medium text-slate-900">{d.name}</div>
@@ -310,7 +310,7 @@ export default function DagsPage() {
                   <td>
                     {d.dependsOnDagId != null
                       ? <span className="text-xs text-slate-600">依赖上游 #<span className="font-mono">{d.dependsOnDagId}</span></span>
-                      : <code className="rounded bg-slate-100 px-1 font-mono text-xs">{d.cron}</code>}
+                      : <code className="rounded-md bg-stone-100 px-1.5 py-0.5 font-mono text-[11.5px] text-stone-600">{d.cron}</code>}
                   </td>
                   <td>
                     <div className="flex items-center gap-2">
@@ -344,21 +344,29 @@ export default function DagsPage() {
 
       {/* 批次列表 */}
       <div className="table-wrap">
+        <div className="flex items-center justify-between border-b border-stone-100 px-4 py-2.5">
+          <span className="text-[13px] font-semibold text-slate-800">
+            批次列表{selected != null && dags.find((d) => d.id === selected) && (
+              <span className="ml-1.5 font-normal text-stone-400">· {dags.find((d) => d.id === selected)!.name}</span>
+            )}
+          </span>
+          {selected == null && <span className="text-[11.5px] text-stone-400">先在上表选一个工作流</span>}
+        </div>
         <table className="table">
           <thead>
             <tr><th className="num">批次号</th><th>触发方式</th><th>状态</th><th>发起时间</th><th className="text-right">操作</th></tr>
           </thead>
           <tbody>
             {runs.map((r) => (
-              <tr key={r.id} className={detail?.run?.id === r.id ? 'bg-slate-50' : ''}>
+              <tr key={r.id} className={detail?.run?.id === r.id ? 'bg-accent-soft/50' : ''}>
                 <td className="num font-medium text-slate-900">#{r.id}</td>
-                <td className="text-xs text-slate-500">{trig(r.triggerReason)}</td>
+                <td className="text-[12px] text-stone-500">{trig(r.triggerReason)}</td>
                 <td><Chip status={r.status} /></td>
-                <td className="text-xs text-slate-500">{fmt(r.createdAt)}</td>
+                <td className="text-[12px] text-stone-500">{fmt(r.createdAt)}</td>
                 <td className="text-right whitespace-nowrap">
                   <div className="flex justify-end gap-1">
-                    <button className="btn-secondary" onClick={() => loadDetail(r.id)}>看流程</button>
-                    {detail?.run?.id === r.id && <button className="btn-danger" onClick={onCancel}>终止</button>}
+                    <button className="btn-ghost" onClick={() => loadDetail(r.id)}>看流程</button>
+                    {detail?.run?.id === r.id && <button className="btn-danger !h-8 !px-2.5" onClick={onCancel}>终止</button>}
                   </div>
                 </td>
               </tr>
@@ -420,7 +428,7 @@ export default function DagsPage() {
                       <dl className="mt-1.5 space-y-0.5 text-xs text-slate-500">
                         <div><span className="text-slate-400">任务</span> {task?.name ?? `任务 #${n.node.taskId}`}</div>
                         <div><span className="text-slate-400">调度器</span> handler={task?.handlerRef ?? '—'} · {task?.shardCount ?? '—'} 分片</div>
-                        <div><span className="text-slate-400">执行批次</span> exec #{n.node.executionId ?? '—'}{n.node.attempt > 0 && <span className="ml-1 text-indigo-500">· 重试 #{n.node.attempt}</span>}</div>
+                        <div><span className="text-slate-400">执行批次</span> exec #{n.node.executionId ?? '—'}{n.node.attempt > 0 && <span className="ml-1 text-accent">· 重试 #{n.node.attempt}</span>}</div>
                         {n.node.detail && <div><span className="text-slate-400">结果</span> {n.node.detail}</div>}
                         <div><span className="text-slate-400">结束</span> {n.node.finishedAt ? fmt(n.node.finishedAt) : '—'}</div>
                       </dl>

@@ -85,18 +85,18 @@ export default function MetricsPage() {
 
       {err && <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{err}</div>}
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3.5 md:grid-cols-3 xl:grid-cols-5">
         {CARDS.map((c) => {
           const vals = hist[c.key] ?? [];
           const last = vals.length ? vals[vals.length - 1] : NaN;
           return (
             <div key={c.key} className="metric-card">
-              <div className="text-sm font-medium text-slate-500">{c.label}</div>
-              <div className="metric-value">
-                {Number.isNaN(last) ? '—' : c.nice ? c.nice(last) : last}
+              <div className="text-[12px] font-medium text-stone-500">{c.label}</div>
+              <div className="metric-value text-[26px]">
+                {Number.isNaN(last) ? <span className="text-stone-300">—</span> : c.nice ? c.nice(last) : last}
                 {!Number.isNaN(last) && c.unit && <span className="metric-unit">{c.unit}</span>}
               </div>
-              <div className="mt-2 h-9 text-indigo-500">
+              <div className="mt-2 h-9 text-accent/60">
                 {vals.length > 1 && (
                   <svg width={120} height={36} viewBox="0 0 120 36" preserveAspectRatio="none" className="h-full w-full">
                     <polyline points={drawPath(vals)} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
@@ -109,28 +109,30 @@ export default function MetricsPage() {
       </div>
 
       {slo && (
-        <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-4">
+        <div className="mt-5 grid grid-cols-2 gap-3.5 md:grid-cols-4">
           <div className="metric-card">
-            <div className="text-sm font-medium text-slate-500">父延迟 p50 · p95</div>
-            <div className="metric-value">{fmtMs(slo.parentLatencyP50Ms)} / {fmtMs(slo.parentLatencyP95Ms)}</div>
-            <div className="mt-2 text-xs text-slate-400">近 {slo.windowSeconds / 3600}h 终态父执行(execution)</div>
-          </div>
-          <div className="metric-card">
-            <div className="text-sm font-medium text-slate-500">分片平均时长</div>
-            <div className="metric-value">{fmtMs(slo.shardAvgDurationMs)}</div>
-            <div className="mt-2 text-xs text-slate-400">近窗分片 finished−started</div>
-          </div>
-          <div className="metric-card">
-            <div className="text-sm font-medium text-slate-500">近窗失败</div>
-            <div className="metric-value text-red-600">{slo.recentFailures.failed}</div>
-            <div className="mt-2 text-xs text-slate-400">死信 {slo.recentFailures.deadLettered} · 超时 {slo.recentFailures.timedOut}</div>
-          </div>
-          <div className="metric-card">
-            <div className="text-sm font-medium text-slate-500">任务吞吐 / 成功率</div>
-            <div className="metric-value">
-              {slo.perTask.length === 0 ? '—' : `${slo.perTask.reduce((a, t) => a + t.throughput, 0)} 次`}
+            <div className="text-[12px] font-medium text-stone-500">父延迟 p50 · p95</div>
+            <div className="metric-value whitespace-nowrap text-[22px]">
+              {fmtMs(slo.parentLatencyP50Ms)}<span className="metric-unit"> / {fmtMs(slo.parentLatencyP95Ms)}</span>
             </div>
-            <div className="mt-2 text-xs text-slate-400">
+            <div className="mt-2 text-[11px] text-stone-400">近 {slo.windowSeconds / 3600}h 终态父执行(execution)</div>
+          </div>
+          <div className="metric-card">
+            <div className="text-[12px] font-medium text-stone-500">分片平均时长</div>
+            <div className="metric-value text-[22px]">{fmtMs(slo.shardAvgDurationMs)}</div>
+            <div className="mt-2 text-[11px] text-stone-400">近窗分片 finished−started</div>
+          </div>
+          <div className="metric-card">
+            <div className="text-[12px] font-medium text-stone-500">近窗失败</div>
+            <div className={`metric-value text-[22px] ${slo.recentFailures.failed > 0 ? 'text-red-600' : ''}`}>{slo.recentFailures.failed}</div>
+            <div className="mt-2 text-[11px] text-stone-400">死信 {slo.recentFailures.deadLettered} · 超时 {slo.recentFailures.timedOut}</div>
+          </div>
+          <div className="metric-card">
+            <div className="text-[12px] font-medium text-stone-500">任务吞吐 / 成功率</div>
+            <div className="metric-value text-[22px]">
+              {slo.perTask.length === 0 ? <span className="text-stone-300">—</span> : <>{slo.perTask.reduce((a, t) => a + t.throughput, 0)}<span className="metric-unit">次</span></>}
+            </div>
+            <div className="mt-2 line-clamp-2 text-[11px] leading-relaxed text-stone-400">
               {slo.perTask.length === 0 ? '近窗无终态任务' : slo.perTask.map((t) =>
                 `#${t.taskId} ${t.taskName}:${t.throughput}次 ${(t.successRate * 100).toFixed(0)}%`).join(' · ')}
             </div>

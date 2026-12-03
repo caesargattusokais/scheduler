@@ -93,10 +93,10 @@ export default function AlertsPage() {
         <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{activeErr ?? historyErr}</div>
       )}
 
-      <div className="mb-4 flex items-center gap-2">
-        <button className={`rounded px-3 py-1.5 text-sm font-medium ${activeTab === 'active' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}`}
-          onClick={() => setActiveTab('active')}>待处理 ({active.length})</button>
-        <button className={`rounded px-3 py-1.5 text-sm font-medium ${activeTab === 'history' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}`}
+      <div className="mb-4 inline-flex items-center gap-1 rounded-[10px] border border-stone-200 bg-white p-1">
+        <button className={`rounded-lg px-3 py-1 text-[13px] font-medium transition-colors ${activeTab === 'active' ? 'bg-accent text-white shadow-sm' : 'text-stone-500 hover:text-slate-800'}`}
+          onClick={() => setActiveTab('active')}>待处理 <span className="tabular-nums">({active.length})</span></button>
+        <button className={`rounded-lg px-3 py-1 text-[13px] font-medium transition-colors ${activeTab === 'history' ? 'bg-accent text-white shadow-sm' : 'text-stone-500 hover:text-slate-800'}`}
           onClick={() => setActiveTab('history')}>历史</button>
       </div>
 
@@ -105,17 +105,17 @@ export default function AlertsPage() {
           {/* 总览横幅:active 为空 → 全绿;否则「{n} 项需要关注」。
               加载失败时(activeErr 置位)抑制整个横幅——绝不出现「全绿」的假健康信号,仅留红色错误横幅 + 降级空态卡。 */}
           {!activeErr && (active.length === 0 ? (
-            <div className="mb-4 flex items-center gap-3 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3">
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-              <div className="text-sm text-emerald-700">
+            <div className="mb-4 flex items-center gap-3 rounded-xl border border-emerald-100 bg-emerald-50/60 px-4 py-2.5">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              <div className="text-[13px] text-emerald-800">
                 <span className="font-semibold">运行健康 · 全绿</span>
-                <span className="ml-2">无待处理告警</span>
+                <span className="ml-2 text-emerald-700/80">无待处理告警</span>
               </div>
             </div>
           ) : (
-            <div className="mb-4 flex items-center gap-3 rounded-md border border-red-200 bg-red-50 px-4 py-3">
-              <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-500" />
-              <div className="text-sm text-red-700"><span className="font-semibold">{active.length} 项需要关注</span></div>
+            <div className="mb-4 flex items-center gap-3 rounded-xl border border-red-100 bg-red-50/60 px-4 py-2.5">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />
+              <div className="text-[13px] text-red-700"><span className="font-semibold">{active.length} 项需要关注</span></div>
             </div>
           ))}
 
@@ -145,7 +145,7 @@ export default function AlertsPage() {
                         {e.openedAt && <> · 始于 <span className="text-slate-600">{fmtAt(e.openedAt)}</span></>}
                       </div>
                     </div>
-                    <Link to={href} className="shrink-0 text-sm font-medium text-indigo-600 hover:underline">处理</Link>
+                    <Link to={href} className="shrink-0 text-[13px] font-medium text-accent hover:underline">处理</Link>
                   </div>
                 );
               })}
@@ -182,7 +182,7 @@ export default function AlertsPage() {
                         <td className="whitespace-nowrap text-xs text-slate-500">{fmtAt(e.openedAt)}</td>
                         <td className="font-mono text-xs text-slate-600">{e.resolvedValue ?? '—'}</td>
                         <td className="whitespace-nowrap text-xs text-slate-500">{fmtAt(e.resolvedAt)}</td>
-                        <td className="text-right"><Link to={href} className="text-sm font-medium text-indigo-600 hover:underline">处理</Link></td>
+                        <td className="text-right"><Link to={href} className="text-sm font-medium text-accent hover:underline">处理</Link></td>
                       </tr>
                     );
                   })}

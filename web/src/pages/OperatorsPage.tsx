@@ -72,7 +72,7 @@ export default function OperatorsPage({ currentName }: { currentName: string }) 
   };
 
   const badge = (r: string) => r === 'ADMIN'
-    ? 'rounded bg-indigo-100 px-1.5 py-0.5 text-xs font-medium text-indigo-700'
+    ? 'rounded-md bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-accent'
     : 'rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-700';
 
   return (

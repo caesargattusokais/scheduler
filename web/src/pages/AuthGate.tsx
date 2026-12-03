@@ -88,35 +88,38 @@ export default function AuthGate({ onAuthed }: { onAuthed: () => void }) {
     <div className="auth-split">
       {/* 左:品牌面板(深绿渐变,lg 以下隐藏) */}
       <div className="auth-brand">
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/15 text-lg font-bold backdrop-blur">S</span>
+        {/* 点阵纹理:极低透明度,只提供织物感不抢内容 */}
+        <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.06]"
+          style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, #fff 1px, transparent 0)', backgroundSize: '22px 22px' }} />
+        <div className="relative flex items-center gap-3">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 text-base font-bold backdrop-blur">S</span>
           <div>
-            <div className="text-lg font-semibold tracking-tight">Scheduler</div>
-            <div className="text-xs text-white/70">分布式任务调度平台</div>
+            <div className="text-[15px] font-semibold tracking-tight">Scheduler</div>
+            <div className="text-[11.5px] text-white/60">分布式任务调度平台</div>
           </div>
         </div>
-        <div className="space-y-6">
-          <h2 className="text-3xl font-semibold leading-snug tracking-tight">
+        <div className="relative space-y-8">
+          <h2 className="text-[32px] font-semibold leading-[1.28] tracking-[-0.02em]">
             声明式调度,
             <br />
             每一次执行都有据可查。
           </h2>
-          <div className="space-y-4">
+          <div className="space-y-5">
             {FEATURES.map((f) => (
               <div key={f.title} className="flex items-start gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/12 backdrop-blur">
-                  <f.icon className="h-4.5 w-4.5" size={18} />
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/10 backdrop-blur">
+                  <f.icon size={15} />
                 </span>
                 <div>
-                  <div className="text-sm font-medium">{f.title}</div>
-                  <div className="text-xs text-white/65">{f.desc}</div>
+                  <div className="text-[13px] font-medium">{f.title}</div>
+                  <div className="text-[11.5px] text-white/55">{f.desc}</div>
                 </div>
               </div>
             ))}
           </div>
         </div>
-        <div className="flex items-center gap-1.5 text-xs text-white/55">
-          <ShieldCheck size={14} />
+        <div className="relative flex items-center gap-1.5 text-[11.5px] text-white/45">
+          <ShieldCheck size={13} />
           会话由 HttpOnly Cookie 承载 · 登录失败指数退避
         </div>
       </div>
@@ -128,10 +131,10 @@ export default function AuthGate({ onAuthed }: { onAuthed: () => void }) {
             <span className="sidebar-brand-mark">S</span>
             <span className="text-base font-semibold text-slate-900">Scheduler</span>
           </div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-slate-900">
             {mode === 'login' ? '登录 Scheduler' : '注册操作者'}
           </h1>
-          <p className="mb-6 mt-1 text-sm text-slate-500">
+          <p className="mb-7 mt-1.5 text-[13px] text-stone-500">
             {mode === 'login' ? '使用操作者账号与密码登录' : '创建 OPERATOR 账号,注册后自动登录'}
           </p>
 
@@ -144,7 +147,7 @@ export default function AuthGate({ onAuthed }: { onAuthed: () => void }) {
           <label className="field mb-4">
             <span className="label">操作者名</span>
             <input
-              className="input" placeholder="2–32 位字母/数字/点/连字符/下划线"
+              className="input h-10" placeholder="2–32 位字母/数字/点/连字符/下划线"
               value={name} autoComplete="username"
               onChange={(e) => setName(e.target.value)}
             />
@@ -153,7 +156,7 @@ export default function AuthGate({ onAuthed }: { onAuthed: () => void }) {
           <label className="field mb-1.5">
             <span className="label">密码</span>
             <input
-              className="input" type="password" placeholder={mode === 'register' ? '至少 8 位且包含数字' : '密码'}
+              className="input h-10" type="password" placeholder={mode === 'register' ? '至少 8 位且包含数字' : '密码'}
               value={password} autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
               onChange={(e) => setPassword(e.target.value)}
             />
@@ -165,7 +168,7 @@ export default function AuthGate({ onAuthed }: { onAuthed: () => void }) {
               <label className="field mb-1.5 mt-3">
                 <span className="label">确认密码</span>
                 <input
-                  className="input" type="password" placeholder="再输入一次密码"
+                  className="input h-10" type="password" placeholder="再输入一次密码"
                   value={confirm} autoComplete="new-password"
                   onChange={(e) => setConfirm(e.target.value)}
                 />
@@ -186,7 +189,7 @@ export default function AuthGate({ onAuthed }: { onAuthed: () => void }) {
           )}
 
           <button
-            className="btn-primary w-full justify-center"
+            className="btn-primary !h-10 w-full justify-center"
             type="submit"
             disabled={busy || !name.trim() || !password || (mode === 'register' && password !== confirm)}
           >

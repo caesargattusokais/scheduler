@@ -77,7 +77,7 @@ export default function EventsPage() {
       <div className="table-wrap">
         <table className="table">
           <thead>
-            <tr><th>ID</th><th>路由</th><th>状态</th><th>Payload</th><th>任务</th><th>执行</th><th>创建</th></tr>
+            <tr><th className="num">ID</th><th>路由</th><th>状态</th><th>Payload</th><th className="num">任务</th><th className="num">执行</th><th>创建</th></tr>
           </thead>
           <tbody>
             {events.map((e) => (

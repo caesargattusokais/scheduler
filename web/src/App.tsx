@@ -99,22 +99,23 @@ export default function App() {
               <span className="sidebar-brand-mark">S</span>
               <span className="flex-1">Scheduler</span>
               {isAdmin && (
-                <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-300">admin</span>
+                <span className="rounded-md bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">admin</span>
               )}
             </div>
             <nav className="sidebar-nav">
+              <div className="mt-2" />
               <NavLink to="/" end className={({ isActive }) => `navlink${isActive ? ' active' : ''}`}>
-                <LayoutGrid size={16} className="shrink-0" />
+                <LayoutGrid size={15} className="shrink-0 text-stone-400" />
                 概览
               </NavLink>
               {NAV_GROUPS.map((g) => (
-                <div key={g.label} className="mt-1">
+                <div key={g.label}>
                   <div className="sidebar-group">{g.label}</div>
                   {g.items
                     .filter((n) => !n.adminOnly || isAdmin)
                     .map((n) => (
                       <NavLink key={n.to} to={n.to} end={n.to === '/tasks'} className={({ isActive }) => `navlink${isActive ? ' active' : ''}`}>
-                        <n.icon size={16} className="shrink-0" />
+                        <n.icon size={15} className="shrink-0 text-stone-400" />
                         {n.label}
                       </NavLink>
                     ))}
@@ -122,27 +123,23 @@ export default function App() {
               ))}
             </nav>
             <div className="sidebar-operator">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white"
-                  style={{ background: 'linear-gradient(135deg,#2ea36a,#14532d)' }}>
+              <div className="flex items-center gap-2 px-1">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold text-white"
+                  style={{ background: 'linear-gradient(135deg,#23a267,#12633d)' }}>
                   {meOp.name.slice(0, 1).toUpperCase()}
                 </span>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium text-white">{meOp.name}</div>
-                  <div className="text-[11px] text-white/45">{meOp.role === 'ADMIN' ? '管理员' : '操作者'}</div>
+                <div className="min-w-0 flex-1 leading-tight">
+                  <div className="truncate text-[13px] font-medium text-slate-800">{meOp.name}</div>
+                  <div className="text-[11px] text-stone-400">{meOp.role === 'ADMIN' ? '管理员' : '操作者'}</div>
                 </div>
+                <Link className="btn-ghost !px-1.5" to="/force-password" title="修改密码">
+                  <KeyRound size={15} />
+                </Link>
+                <button className="btn-ghost !px-1.5 hover:!text-red-600" type="button" title="登出"
+                  onClick={async () => { await logout(); setMeOp(null); }}>
+                  <LogOut size={15} />
+                </button>
               </div>
-              <Link className="btn-secondary w-full justify-center border-transparent bg-white/8 text-white/80 hover:bg-white/15 hover:text-white" to="/force-password"
-                title="修改自己的登录密码(验当前密,成功后旧会话失效、新会话无缝接续)">
-                <KeyRound size={14} />
-                修改密码
-              </Link>
-              <button className="btn-secondary w-full justify-center border-transparent bg-white/8 text-white/80 hover:bg-white/15 hover:text-white" type="button"
-                title="注销当前会话(清除 HttpOnly 会话 cookie)"
-                onClick={async () => { await logout(); setMeOp(null); }}>
-                <LogOut size={14} />
-                登出
-              </button>
             </div>
           </div>
         </aside>

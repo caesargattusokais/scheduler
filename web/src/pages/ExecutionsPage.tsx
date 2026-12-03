@@ -141,8 +141,8 @@ export default function ExecutionsPage() {
               <th>任务</th>
               <th>状态</th>
               <th className="num">分片</th>
-              <th className="num">attempt</th>
-              <th>startedAt</th>
+              <th className="num">重试</th>
+              <th>开始时间</th>
             </tr>
           </thead>
           <tbody>
