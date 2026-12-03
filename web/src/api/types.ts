@@ -337,7 +337,9 @@ export interface OutboundNotification {
 }
 
 // ---- 告警 episode(alert_episode):AlertEngine PENDING→OPEN→RESOLVED 后端迁移,前端只读渲染 ----
-/** 告警 episode 视图(镜像后端 AlertEpisodeView)。targetId/targetName/*_At/*_Value 可空。 */
+/** 告警 episode 视图(镜像后端 AlertEpisodeView)。targetId/targetName/*_At/*_Value 可空。
+ *  ackedBy/ackedAt 是人工认领标记(V34):null = 无人认领。它不改变 status ——
+ *  告警是否恢复仍由 AlertEngine 按真实信号决定,认领只表达「谁在处理」。 */
 export interface AlertEpisodeView {
   id: number;
   rule: string;
@@ -351,4 +353,6 @@ export interface AlertEpisodeView {
   openedValue: string | null;
   resolvedAt: string | null;
   resolvedValue: string | null;
+  ackedBy?: string | null;
+  ackedAt?: string | null;
 }

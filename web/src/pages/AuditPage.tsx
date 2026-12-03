@@ -12,7 +12,7 @@ const PAGE_SIZE = 20;
 // 动作筛选选项不再硬编码:随审计页挂载从 GET /audits/actions 拉取数据里真实出现过的动作,
 // 新增审计动作自动出现在下拉(免去每次加后端动作都要同步改这里)。
 // 目标类型是稳定枚举(TargetType),维持常量即可。
-const TARGET_TYPES = ['task', 'execution', 'shard', 'dag', 'dag_run', 'none'];
+const TARGET_TYPES = ['task', 'execution', 'shard', 'dag', 'dag_run', 'alert', 'none'];
 
 const fmt = (t: string) => fmtTime(t);
 /** meta 是后端透出的 JSON 文本,解析为紧凑摘要展示。 */

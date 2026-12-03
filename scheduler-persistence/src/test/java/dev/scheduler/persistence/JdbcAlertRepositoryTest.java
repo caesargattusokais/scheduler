@@ -145,4 +145,58 @@ class JdbcAlertRepositoryTest extends AbstractPostgresTest {
         "LEFT JOIN app_task must surface target_name for target_type='task'");
     assertEquals(saved.id(), active.get(0).id());
   }
+
+  // ---- 认领(ack)/ 解除认领:V34 人工协作层 ----
+
+  @Test void ackMarksActiveRowAndViewSurfacesHolder() {
+    AlertEpisode saved = repo.insert(episode("ack:k"));
+
+    assertEquals(1, repo.ack(saved.id(), "alice", Instant.parse("2026-12-03T02:00:00Z")),
+        "认领活跃行必须命中 1 行");
+
+    var v = repo.findViewById(saved.id()).orElseThrow();
+    assertEquals("alice", v.ackedBy(), "认领人须落库并回读");
+    assertEquals(Instant.parse("2026-12-03T02:00:00Z"), v.ackedAt());
+    assertEquals("PENDING", v.status(), "认领不得改 status —— 状态权威只属于 AlertEngine");
+  }
+
+  @Test void engineUpdateDoesNotWipeAck() {
+    // 这是整条设计的命门:AlertEngine 每拍都会 update() 覆写 mutable 列。若它的 SQL 里捎带了
+    // acked_by/acked_at,认领标记就会被下一拍静默清空(运维以为有人处理,实际警情无人认领)。
+    AlertEpisode saved = repo.insert(episode("ack:engine"));
+    repo.ack(saved.id(), "alice", Instant.now());
+
+    // 模拟引擎一次常规推进(值变化 + sampleCount 递增,PENDING 原样)
+    repo.update(new AlertEpisode(saved.id(), saved.key(), saved.rule(), saved.targetType(),
+        saved.targetId(), saved.severity(), "PENDING", 2, "97", null, null, null, null));
+
+    var v = repo.findViewById(saved.id()).orElseThrow();
+    assertEquals("alice", v.ackedBy(), "引擎 update 不得清掉认领标记");
+    assertEquals("97", v.value(), "引擎的值更新仍须生效");
+  }
+
+  @Test void ackOnResolvedRowAffectsNothing() {
+    AlertEpisode saved = repo.insert(episode("ack:resolved"));
+    repo.update(new AlertEpisode(saved.id(), saved.key(), saved.rule(), saved.targetType(),
+        saved.targetId(), saved.severity(), "RESOLVED", -3, "95", null, null, Instant.now(), "95"));
+
+    assertEquals(0, repo.ack(saved.id(), "alice", Instant.now()),
+        "已恢复的行不得被认领,返回 0 让控制器报 409");
+    assertNull(repo.findViewById(saved.id()).orElseThrow().ackedBy());
+  }
+
+  @Test void unackClearsHolder() {
+    AlertEpisode saved = repo.insert(episode("ack:clear"));
+    repo.ack(saved.id(), "bob", Instant.now());
+
+    assertEquals(1, repo.unack(saved.id()));
+    var v = repo.findViewById(saved.id()).orElseThrow();
+    assertNull(v.ackedBy(), "解除认领须清空认领人");
+    assertNull(v.ackedAt(), "解除认领须一并清空时间");
+  }
+
+  @Test void ackOnMissingIdReturnsZero() {
+    assertEquals(0, repo.ack(999_999L, "alice", Instant.now()), "不存在的 id 不得报错,只返回 0 行");
+    assertTrue(repo.findViewById(999_999L).isEmpty());
+  }
 }

@@ -8,9 +8,9 @@
 //  ④ 历史页签保留表格,补「持续时长」列 —— 复盘时这才是关键量。
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, CheckCircle2, Clock, Info, RefreshCw } from 'lucide-react';
+import { ArrowUpRight, CheckCircle2, Clock, Info, Loader2, RefreshCw, UserCheck, X } from 'lucide-react';
 import Pager from '../components/Pager';
-import { listAlertEpisodes, listAlertHistory } from '../api/client';
+import { ackAlert, listAlertEpisodes, listAlertHistory, me, unackAlert } from '../api/client';
 import { AlertEpisodeView, Page } from '../api/types';
 import { useInterval } from '../lib/useInterval';
 import { fmtTime } from '../lib/format';
@@ -63,7 +63,7 @@ const drilldown = (e: AlertEpisodeView) => RULE_DRILLDOWN[e.rule] ?? '/alerts';
  * 持续时长:from → to(缺 to 则到现在),输出 12s / 8m / 3h12m / 2d4h。
  * 活动卡每 5s 轮询重渲染,所以「已持续」会自己往前走。
  */
-function duration(from: string | null, to?: string | null): string {
+function duration(from: string | null | undefined, to?: string | null | undefined): string {
   if (!from) return '—';
   const a = new Date(from).getTime();
   const b = to ? new Date(to).getTime() : Date.now();
@@ -88,6 +88,13 @@ export default function AlertsPage() {
   const [checkedAt, setCheckedAt] = useState<Date | null>(null);
   const [activeTab, setActiveTab] = useState<'active' | 'history'>('active');
   const [refreshing, setRefreshing] = useState(false);
+  /** 当前操作者名:认清领卡上的「我认领 / alice 认领」到底是不是自己点的那一下。 */
+  const [myName, setMyName] = useState<string | null>(null);
+  /** 正在提交的 episode id:只禁用那一张卡的按钮,不冻结整页。 */
+  const [busyId, setBusyId] = useState<number | null>(null);
+  /** 认领类操作的失败提示(409「已被 bob 认领」等)。与 activeErr/historyErr 分开:
+   *  前者是"你这次点击没成功",后者是"数据读不到",语义不同,样式也不同。 */
+  const [opErr, setOpErr] = useState<string | null>(null);
 
   /** 加载活动 episode(status='OPEN')。失败置 activeErr(仅降级提示,不清空已渲染列表)。 */
   const loadActive = async () => {
@@ -119,9 +126,27 @@ export default function AlertsPage() {
   useEffect(() => {
     void loadActive();
     void loadHistory(0, HISTORY_LIMIT);
+    void me().then((r) => setMyName(r.operator?.name ?? null)).catch(() => { /* 未登录由 AuthGate 拦,这里静默 */ });
     /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, []);
   useInterval(() => { void loadActive(); }, 5000);
+
+  /** 认领 / 接手 / 解除:就地替换那一行,不整表重载(避免列表跳动)。
+   *  失败(如已被他人认领)→ 顶部琥珀条显示后端原话,并重新拉一次真实状态,
+   *  因为这种 409 通常意味着「别人刚好也在处理」,页面上的数据已经过时了。 */
+  const act = async (ep: AlertEpisodeView, kind: 'ack' | 'takeover' | 'unack') => {
+    setBusyId(ep.id);
+    setOpErr(null);
+    try {
+      const updated = kind === 'unack' ? await unackAlert(ep.id) : await ackAlert(ep.id, kind === 'takeover');
+      setActive((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+    } catch (err) {
+      setOpErr((err as Error).message ?? String(err));
+      void loadActive();
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   /** 分档计数(active 全量,不受排序影响)。 */
   const counts = useMemo(() => {
@@ -135,6 +160,10 @@ export default function AlertsPage() {
     () => [...active].sort((a, b) => RANK[a.severity] - RANK[b.severity]),
     [active],
   );
+
+  /** 分诊关键切分:没人认领的排在前面(真需要人动手),已认领的折到下面「处理中」。 */
+  const unacked = useMemo(() => sorted.filter((e) => !e.ackedBy), [sorted]);
+  const acked = useMemo(() => sorted.filter((e) => !!e.ackedBy), [sorted]);
 
   const healthy = active.length === 0 && !activeErr;
 
@@ -165,6 +194,19 @@ export default function AlertsPage() {
         <div className="mb-3.5 flex items-center gap-2 rounded-[14px] border border-red-200 bg-white px-4 py-2.5 text-[12.5px] text-red-700">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-500" />
           {activeErr ?? historyErr}
+        </div>
+      )}
+
+      {/* 认领类操作失败(多半是 409:别人刚认领了同一条)。琥珀而非红色 —— 这不是系统故障,
+          是一次"你来晚了一步"的协作冲突,并且已经自动重新拉取了真实状态。 */}
+      {opErr && (
+        <div className="mb-3.5 flex items-center gap-2 rounded-[14px] border border-amber-200 bg-white px-4 py-2.5 text-[12.5px] text-amber-800">
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
+          <span className="min-w-0 flex-1">{opErr}</span>
+          <button type="button" className="shrink-0 text-amber-500 hover:text-amber-800"
+            onClick={() => setOpErr(null)} aria-label="关闭提示">
+            <X size={13} />
+          </button>
         </div>
       )}
 
@@ -209,7 +251,11 @@ export default function AlertsPage() {
               </div>
 
               <div className="card-foot card-foot-ink mt-auto text-[11px] text-white/40">
-                <span>按严重度排序 · 每 5s 轮询</span>
+                <span>
+                  待认领 <b className="font-semibold tabular-nums text-white/75">{unacked.length}</b>
+                  <span className="mx-1.5 text-white/20">·</span>
+                  处理中 <b className="font-semibold tabular-nums text-white/75">{acked.length}</b>
+                </span>
                 <span>{checkedAt ? `检测于 ${checkedAt.toLocaleTimeString('zh-CN', { hour12: false })}` : '等待首次检测'}</span>
               </div>
             </div>
@@ -257,8 +303,30 @@ export default function AlertsPage() {
               </Link>
             </div>
           ) : (
-            <div className="mt-3.5 grid grid-cols-1 gap-3.5 lg:grid-cols-2">
-              {sorted.map((e) => <AlertCard key={e.id} e={e} />)}
+            /* 按协作状态分组:待认领 = 真需要人动手;处理中 = 已有人接手,视觉上后退 */
+            <div className="mt-3.5 space-y-5">
+              {unacked.length > 0 && (
+                <AlertGroup
+                  title="待认领"
+                  count={unacked.length}
+                  hint="先认领再排查 —— 避免两个人重复啃同一件事"
+                  items={unacked}
+                  myName={myName}
+                  busyId={busyId}
+                  onAct={act}
+                />
+              )}
+              {acked.length > 0 && (
+                <AlertGroup
+                  title="处理中"
+                  count={acked.length}
+                  hint="已认领 —— 信号回落时引擎会自动归档,无需手动关闭"
+                  items={acked}
+                  myName={myName}
+                  busyId={busyId}
+                  onAct={act}
+                />
+              )}
             </div>
           )}
 
@@ -331,7 +399,7 @@ export default function AlertsPage() {
                         </td>
                         <td className="text-right">
                           <Link to={drilldown(e)} className="inline-flex items-center gap-0.5 text-[12px] font-medium text-stone-700 hover:text-black">
-                            下钻 <ArrowUpRight size={11} />
+                            查看来源 <ArrowUpRight size={11} />
                           </Link>
                         </td>
                       </tr>
@@ -422,18 +490,78 @@ function RuleCatalog({ active }: { active: AlertEpisodeView[] }) {
   );
 }
 
-/** 单条活动告警:左侧 severity 竖条 + 当前值大数字 + 目标 + 已持续 + 下钻。 */
-function AlertCard({ e }: { e: AlertEpisodeView }) {
-  const s = SEV[e.severity];
+/** 一组按协作状态分区的告警卡(待认领 / 处理中)。 */
+function AlertGroup({ title, count, hint, items, myName, busyId, onAct }: {
+  title: string;
+  count: number;
+  hint: string;
+  items: AlertEpisodeView[];
+  myName: string | null;
+  busyId: number | null;
+  onAct: (e: AlertEpisodeView, kind: 'ack' | 'takeover' | 'unack') => void;
+}) {
   return (
-    <div className="card card-hover relative overflow-hidden p-[18px] pl-[21px]">
-      {/* severity 竖条:比小圆点更醒目,又不涂满整卡 */}
-      <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: s.bar }} />
+    <section>
+      <div className="mb-2.5 flex flex-wrap items-baseline gap-2 px-1">
+        <span className="text-[12.5px] font-semibold text-stone-800">{title}</span>
+        <span className="rounded-full bg-black/[0.055] px-1.5 text-[10.5px] font-semibold tabular-nums text-stone-600">
+          {count}
+        </span>
+        <span className="text-[11.5px] text-stone-400">{hint}</span>
+      </div>
+      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
+        {items.map((e) => (
+          <AlertCard key={e.id} e={e} myName={myName} busy={busyId === e.id} onAct={onAct} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * 单条活动告警。
+ *
+ * 操作流程(主人指的正是这里):
+ *   ① 认领 —— 把「我来处理」写进 DB(acked_by),同事立刻看到这条有人接了,不会重复排查;
+ *   ② 去排查 —— 跳到真正的信号页面做修复(DLQ 重放 / 任务恢复 / 对账触发…);
+ *   ③ 解除 —— 放弃或误点时可退,处理完但信号还没回落也不用手动关(引擎自己会归档)。
+ *
+ * 刻意不提供「标记解决」:episode 状态由 AlertEngine 独占推进,人工置 RESOLVED 会在下一拍
+ * 被引擎当成"该 key 无活跃行"而重开一条新告警 —— 假关闭 + 历史断成两截,比不处理更糟。
+ */
+function AlertCard({ e, myName, busy, onAct }: {
+  e: AlertEpisodeView;
+  myName: string | null;
+  busy: boolean;
+  onAct: (e: AlertEpisodeView, kind: 'ack' | 'takeover' | 'unack') => void;
+}) {
+  const s = SEV[e.severity];
+  const holder = e.ackedBy ?? null;
+  const mine = holder != null && myName != null && holder === myName;
+  const smallBtn =
+    'inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45';
+
+  return (
+    <div className="card relative overflow-hidden p-[18px] pl-[21px]">
+      {/* severity 竖条:已认领的转灰 —— 处理中的告警在视觉上后退,注意力留给待认领的 */}
+      <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: holder ? '#d6d4ca' : s.bar }} />
 
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="truncate text-[14.5px] font-semibold tracking-[-0.01em] text-stone-900">{ruleText(e)}</div>
-          <div className="mt-1 truncate font-mono text-[11px] text-stone-400">{e.rule}</div>
+          <div className={`truncate text-[14.5px] font-semibold tracking-[-0.01em] ${holder ? 'text-stone-700' : 'text-stone-900'}`}>
+            {ruleText(e)}
+          </div>
+          <div className="mt-1 flex min-w-0 items-center gap-1.5">
+            <span className="truncate font-mono text-[11px] text-stone-400">{e.rule}</span>
+            {holder && (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-black/[0.055] px-1.5 py-[1px] text-[10.5px] font-medium text-stone-600">
+                <UserCheck size={10} />
+                {mine ? '我认领' : `${holder} 认领`}
+                <span className="text-stone-300">·</span>
+                <span className="tabular-nums">{duration(e.ackedAt)}</span>
+              </span>
+            )}
+          </div>
         </div>
         <span className={`flex shrink-0 items-center gap-1.5 text-[11.5px] font-semibold ${s.text}`}>
           <i className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />
@@ -463,9 +591,33 @@ function AlertCard({ e }: { e: AlertEpisodeView }) {
             {e.openedAt ? <>始于 {fmtTime(e.openedAt)} · 已持续 <b className="font-semibold text-stone-600">{duration(e.openedAt)}</b></> : '触发时间未知'}
           </span>
         </span>
-        <Link to={drilldown(e)} className="flex shrink-0 items-center gap-1 text-[12px] font-medium text-stone-800 hover:text-black">
-          处理 <ArrowUpRight size={12} />
-        </Link>
+        <div className="flex shrink-0 items-center gap-1">
+          {holder == null && (
+            <button type="button" disabled={busy} onClick={() => onAct(e, 'ack')}
+              className={`${smallBtn} bg-[color:var(--color-ink)] text-white hover:bg-black`}>
+              {busy ? <Loader2 size={11} className="animate-spin" /> : <UserCheck size={11} />}
+              认领
+            </button>
+          )}
+          {mine && (
+            <button type="button" disabled={busy} onClick={() => onAct(e, 'unack')}
+              className={`${smallBtn} text-stone-500 hover:bg-black/[0.05] hover:text-stone-900`}>
+              {busy && <Loader2 size={11} className="animate-spin" />}
+              解除
+            </button>
+          )}
+          {holder != null && !mine && (
+            <button type="button" disabled={busy} onClick={() => onAct(e, 'takeover')}
+              className={`${smallBtn} border border-stone-200 bg-white text-stone-700 hover:border-stone-300 hover:bg-stone-50`}>
+              {busy && <Loader2 size={11} className="animate-spin" />}
+              接手
+            </button>
+          )}
+          <Link to={drilldown(e)}
+            className={`${smallBtn} text-stone-800 hover:bg-black/[0.05]`}>
+            去排查 <ArrowUpRight size={11} />
+          </Link>
+        </div>
       </div>
     </div>
   );

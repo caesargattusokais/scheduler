@@ -16,16 +16,19 @@ public class JdbcAlertRepository implements AlertRepository {
     this.jdbc = jdbc;
   }
 
-  /** 视图查询公共 SELECT 段:join target_name(task/dag → name,其他 NULL)。 */
-  private static final String VIEW_SELECT = """
+  /** 视图查询公共 SELECT 段:join target_name(task/dag → name,其他 NULL)。
+   *  含 V34 的 acked_by/acked_at(人工认领标记),列表与单行查询共用。 */
+  private static final String VIEW_COLUMNS = """
       SELECT e.id, e.rule, e.target_type, e.target_id, e.severity, e.status, e.value,
              e.opened_at, e.opened_value, e.resolved_at, e.resolved_value,
+             e.acked_by, e.acked_at,
              CASE e.target_type WHEN 'task' THEN t.name WHEN 'dag' THEN d.name ELSE NULL END AS target_name
         FROM alert_episode e
         LEFT JOIN app_task t ON e.target_type='task' AND e.target_id=t.id
-        LEFT JOIN app_dag  d ON e.target_type='dag'  AND e.target_id=d.id
-        WHERE e.status = ?
-        ORDER BY e.opened_at DESC""";
+        LEFT JOIN app_dag  d ON e.target_type='dag'  AND e.target_id=d.id""";
+
+  /** 按状态取列表的完整语句(活跃列 / 历史列共用,只换状态值)。 */
+  private static final String VIEW_LIST_WHERE = VIEW_COLUMNS + " WHERE e.status = ? ORDER BY e.opened_at DESC";
 
   @Override
   public Optional<AlertEpisode> findActiveByKey(String key) {
@@ -85,13 +88,31 @@ public class JdbcAlertRepository implements AlertRepository {
 
   @Override
   public List<AlertEpisodeView> findActive() {
-    return jdbc.query(VIEW_SELECT, (rs, i) -> mapView(rs), "OPEN");
+    return jdbc.query(VIEW_LIST_WHERE, (rs, i) -> mapView(rs), "OPEN");
   }
 
   @Override
   public List<AlertEpisodeView> findResolved(int limit, int offset) {
-    return jdbc.query(VIEW_SELECT + " LIMIT ? OFFSET ?", (rs, i) -> mapView(rs),
+    return jdbc.query(VIEW_LIST_WHERE + " LIMIT ? OFFSET ?", (rs, i) -> mapView(rs),
         "RESOLVED", limit, offset);
+  }
+
+  @Override
+  public Optional<AlertEpisodeView> findViewById(long id) {
+    return jdbc.query(VIEW_COLUMNS + " WHERE e.id = ?", (rs, i) -> mapView(rs), id).stream().findFirst();
+  }
+
+  @Override
+  public int ack(long id, String operator, Instant at) {
+    // status 守卫在同一语句里:并发下引擎可能刚把行推为 RESOLVED,这里就不会误标。
+    return jdbc.update("UPDATE alert_episode SET acked_by=?, acked_at=? WHERE id=? AND status <> 'RESOLVED'",
+        operator, ts(at), id);
+  }
+
+  @Override
+  public int unack(long id) {
+    return jdbc.update("UPDATE alert_episode SET acked_by=NULL, acked_at=NULL WHERE id=? AND status <> 'RESOLVED'",
+        id);
   }
 
   @Override
@@ -110,13 +131,14 @@ public class JdbcAlertRepository implements AlertRepository {
         tsInstant(rs, "resolved_at"), rs.getString("resolved_value"));
   }
 
-  /** 视图映射(join target_name,无 key/updated_at)。 */
+  /** 视图映射(join target_name + 认领标记,无 key/updated_at)。 */
   private AlertEpisodeView mapView(java.sql.ResultSet rs) throws java.sql.SQLException {
     return new AlertEpisodeView(rs.getLong("id"), rs.getString("rule"), rs.getString("target_type"),
         rs.getObject("target_id", Long.class), rs.getString("target_name"), rs.getString("severity"),
         rs.getString("status"), rs.getString("value"),
         tsInstant(rs, "opened_at"), rs.getString("opened_value"),
-        tsInstant(rs, "resolved_at"), rs.getString("resolved_value"));
+        tsInstant(rs, "resolved_at"), rs.getString("resolved_value"),
+        rs.getString("acked_by"), tsInstant(rs, "acked_at"));
   }
 
   private static Timestamp ts(Instant i) {

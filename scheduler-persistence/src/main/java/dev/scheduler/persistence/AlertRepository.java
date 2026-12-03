@@ -35,4 +35,15 @@ public interface AlertRepository {
 
   /** findResolved 同过滤(resolved)的全量计数。 */
   long countResolved();
+
+  /** 按 id 取单行视图(含 acked_*,不限 status)。认领前校验用:区分「不存在(404)」「已恢复(409)」
+   *  「已被他人认领(409)」——这三种都得先读到行才能判断。 */
+  Optional<AlertEpisodeView> findViewById(long id);
+
+  /** 认领:仅对活跃行(PENDING/OPEN)生效,RESOLVED 行不动(已恢复的告警不该再被认领)。
+   *  返回受影响行数:0 = 行不存在或已解决,调用方据此报 409 而非静默成功。 */
+  int ack(long id, String operator, Instant at);
+
+  /** 解除认领:同样只动活跃行;返回受影响行数。 */
+  int unack(long id);
 }
