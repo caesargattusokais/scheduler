@@ -29,5 +29,8 @@ Thumbs.db
 # logs
 *.log
 
+# WorkBuddy 工作区(工作日志/项目记忆,本地留存不进仓库)
+.workbuddy/
+
 # dev-run classpath scratch (java -cp "$(cat cp-test.txt)")
 cp*.txt
