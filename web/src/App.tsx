@@ -23,19 +23,40 @@ import EventsPage from './pages/EventsPage';
 import NotificationsPage from './pages/NotificationsPage';
 import SettingsPage from './pages/SettingsPage';
 
-const NAV = [
-  { to: '/tasks', label: '任务', icon: LayoutGrid },
-  { to: '/executions', label: '执行', icon: RotateCw },
-  { to: '/events', label: '事件', icon: Mail }, // 3b 入口(事件触发入站)
-  { to: '/dlq', label: 'DLQ', icon: TriangleAlert },
-  { to: '/reconcile', label: '对账', icon: Scale },
-  { to: '/dags', label: '工作流', icon: Workflow },
-  { to: '/metrics', label: '指标', icon: Gauge },
-  { to: '/alerts', label: '告警', icon: Zap }, // 治理·健康 landing(聚合各页不健康信号,可下钻)
-  { to: '/audits', label: '审计', icon: ScrollText }, // 第 6 入口
-  { to: '/operators', label: '操作者', icon: Users, adminOnly: true }, // 第 7 入口(操作者目录,仅 ADMIN 可管理/可见)
-  { to: '/notifications', label: '通知', icon: Bell }, // 4-1 入口(webhook 订阅 + 投递历史)
-  { to: '/settings', label: '运行时设置', icon: Settings2 }, // 热键:DB 运行时热更新(写 ADMIN)
+/** 分组导航:运营(调度主链路) / 治理(可靠性闭环) / 可观测 / 系统(admin)。 */
+const NAV_GROUPS: Array<{ label: string; items: Array<{ to: string; label: string; icon: typeof LayoutGrid; adminOnly?: boolean }> }> = [
+  {
+    label: '运营',
+    items: [
+      { to: '/tasks', label: '任务', icon: LayoutGrid },
+      { to: '/executions', label: '执行', icon: RotateCw },
+      { to: '/events', label: '事件', icon: Mail }, // 3b 入口(事件触发入站)
+      { to: '/dlq', label: 'DLQ', icon: TriangleAlert },
+      { to: '/dags', label: '工作流', icon: Workflow },
+    ],
+  },
+  {
+    label: '治理',
+    items: [
+      { to: '/reconcile', label: '对账', icon: Scale },
+      { to: '/alerts', label: '告警', icon: Zap }, // 治理·健康 landing(聚合各页不健康信号,可下钻)
+      { to: '/notifications', label: '通知', icon: Bell }, // 4-1 入口(webhook 订阅 + 投递历史)
+    ],
+  },
+  {
+    label: '可观测',
+    items: [
+      { to: '/metrics', label: '指标', icon: Gauge },
+      { to: '/audits', label: '审计', icon: ScrollText }, // 第 6 入口
+    ],
+  },
+  {
+    label: '系统',
+    items: [
+      { to: '/operators', label: '操作者', icon: Users, adminOnly: true }, // 第 7 入口(操作者目录,仅 ADMIN 可管理/可见)
+      { to: '/settings', label: '运行时设置', icon: Settings2 }, // 热键:DB 运行时热更新(写 ADMIN)
+    ],
+  },
 ];
 
 export default function App() {
@@ -62,7 +83,6 @@ export default function App() {
   useEffect(() => { void refresh(); }, [refresh]);
 
   const isAdmin = meOp?.role === 'ADMIN';
-  const visibleNav = NAV.filter((n) => !n.adminOnly || isAdmin);
 
   // BrowserRouter 须包裹整棵被认证门保护的树:AuthGate 内部跳转依赖 Router 上下文。
   return (
@@ -73,48 +93,60 @@ export default function App() {
         // 共享默认口令仍须改密:硬门,先设置专属密码再进主界面。
         mustChange ? <ForcePasswordChange onDone={() => setMustChange(false)} /> :
       <div className="shell">
-        <aside className="sidebar sticky top-0 flex h-screen flex-col">
-          <div className="sidebar-brand">
-            <span className="sidebar-brand-mark">S</span>
-            Scheduler
-          </div>
-          <nav className="sidebar-nav flex-1 overflow-y-auto">
-            <NavLink to="/" end className={({ isActive }) => `navlink${isActive ? ' active' : ''}`}>
-              <LayoutGrid size={16} className="shrink-0 text-slate-400" />
-              概览
-            </NavLink>
-            {visibleNav.map((n) => (
-              <NavLink key={n.to} to={n.to} end={n.to === '/tasks'} className={({ isActive }) => `navlink${isActive ? ' active' : ''}`}>
-                <n.icon size={16} className="shrink-0 text-slate-400" />
-                {n.label}
-              </NavLink>
-            ))}
-          </nav>
-          <div className="sidebar-operator">
-            <span className="label">当前操作者</span>
-            <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent">
-                {meOp.name.slice(0, 1).toUpperCase()}
-              </span>
-              <span className="truncate font-mono text-sm text-slate-700">{meOp.name}</span>
-              <span className={meOp.role === 'ADMIN'
-                ? 'rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent'
-                : 'rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600'}>{meOp.role}</span>
+        <aside className="sidebar sticky top-0 flex h-screen">
+          <div className="flex h-full w-full flex-col">
+            <div className="sidebar-brand">
+              <span className="sidebar-brand-mark">S</span>
+              <span className="flex-1">Scheduler</span>
+              {isAdmin && (
+                <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-300">admin</span>
+              )}
             </div>
-            <Link className="btn-secondary w-full justify-center" to="/force-password"
-              title="修改自己的登录密码(验当前密,成功后旧会话失效、新会话无缝接续)">
-              <KeyRound size={14} />
-              修改密码
-            </Link>
-            <button className="btn-secondary w-full justify-center" type="button"
-              title="注销当前会话(清除 HttpOnly 会话 cookie)"
-              onClick={async () => { await logout(); setMeOp(null); }}>
-              <LogOut size={14} />
-              登出
-            </button>
+            <nav className="sidebar-nav">
+              <NavLink to="/" end className={({ isActive }) => `navlink${isActive ? ' active' : ''}`}>
+                <LayoutGrid size={16} className="shrink-0" />
+                概览
+              </NavLink>
+              {NAV_GROUPS.map((g) => (
+                <div key={g.label} className="mt-1">
+                  <div className="sidebar-group">{g.label}</div>
+                  {g.items
+                    .filter((n) => !n.adminOnly || isAdmin)
+                    .map((n) => (
+                      <NavLink key={n.to} to={n.to} end={n.to === '/tasks'} className={({ isActive }) => `navlink${isActive ? ' active' : ''}`}>
+                        <n.icon size={16} className="shrink-0" />
+                        {n.label}
+                      </NavLink>
+                    ))}
+                </div>
+              ))}
+            </nav>
+            <div className="sidebar-operator">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white"
+                  style={{ background: 'linear-gradient(135deg,#2ea36a,#14532d)' }}>
+                  {meOp.name.slice(0, 1).toUpperCase()}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-medium text-white">{meOp.name}</div>
+                  <div className="text-[11px] text-white/45">{meOp.role === 'ADMIN' ? '管理员' : '操作者'}</div>
+                </div>
+              </div>
+              <Link className="btn-secondary w-full justify-center border-transparent bg-white/8 text-white/80 hover:bg-white/15 hover:text-white" to="/force-password"
+                title="修改自己的登录密码(验当前密,成功后旧会话失效、新会话无缝接续)">
+                <KeyRound size={14} />
+                修改密码
+              </Link>
+              <button className="btn-secondary w-full justify-center border-transparent bg-white/8 text-white/80 hover:bg-white/15 hover:text-white" type="button"
+                title="注销当前会话(清除 HttpOnly 会话 cookie)"
+                onClick={async () => { await logout(); setMeOp(null); }}>
+                <LogOut size={14} />
+                登出
+              </button>
+            </div>
           </div>
         </aside>
-        <main className="content">
+        <main className="content page-fade">
           <Routes>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/tasks" element={<TasksPage />} />

@@ -4,6 +4,8 @@ import { archiveAudits, getAuditIntegrity, listAuditActions, listAudits } from '
 import { useInterval } from '../lib/useInterval';
 import { AuditEntry, AuditIntegrity } from '../api/types';
 import Pager from '../components/Pager';
+import { ScrollText } from 'lucide-react';
+import { PageHeader } from '../components/ui';
 
 const PAGE_SIZE = 20;
 // 动作筛选选项不再硬编码:随审计页挂载从 GET /audits/actions 拉取数据里真实出现过的动作,
@@ -119,13 +121,8 @@ export default function AuditPage() {
 
   return (
     <div>
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">审计</h1>
-          <p className="page-sub">操作者主动动作的 append-only 审计;系统驱动的状态迁移不重复记录</p>
-        </div>
-        {total > 0 && <div className="text-sm text-slate-500">{total} 条</div>}
-      </div>
+      <PageHeader icon={ScrollText} title="审计" sub="操作者主动动作的 append-only 审计;系统驱动的状态迁移不重复记录"
+        actions={total > 0 ? <span className="text-sm text-slate-500">{total} 条</span> : undefined} />
 
       {err && <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{err}</div>}
 

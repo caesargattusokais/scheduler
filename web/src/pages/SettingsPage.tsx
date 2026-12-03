@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listRuntimeConfig, setRuntimeConfig } from '../api/client';
 import { RuntimeConfigEntry } from '../api/types';
+import { Settings2 } from 'lucide-react';
+import { PageHeader } from '../components/ui';
 
 /** 各热键的用途说明(展示层;契约与默认值在 server RuntimeConfigKeys)。改动均热生效:delay 为下拍调度间隔,
  *   capacity/suspend 为 worker 与全循环下拍即读。 */
@@ -72,12 +74,7 @@ export default function SettingsPage() {
 
   return (
     <div>
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">运行时设置</h1>
-          <p className="page-sub">DB 运行时热键:修改后下一调度拍生效,无需重启。ADMIN 可写,写入记审计。</p>
-        </div>
-      </div>
+      <PageHeader icon={Settings2} title="运行时设置" sub="DB 运行时热键:修改后下一调度拍生效,无需重启。ADMIN 可写,写入记审计。" />
       {notice && <div className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{notice}</div>}
       {err && <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{err}</div>}
       <div className="card p-4">

@@ -1,88 +1,160 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 @import 'tailwindcss';
 
 /*
- * Scheduler 管理台设计系统 — green bento。
- * 参考 Fernly Project Dashboard(21st.dev/codeandchill):浅色暖底 + 单一绿色强调(#1d7347)+ bento 圆角卡片。
- * 语义色只留给状态徽章;绿色是品牌色,蓝色是"运行中"语义色,二者不混用。
+ * Scheduler 管理台设计系统 v2 — modern bento(参考 21st.dev shadcn 系美学)。
+ * 设计语言:深色森林侧栏 + 浅色暖底内容区;分层阴影替代重边框;
+ * 渐变品牌绿点缀;150ms 微交互(hover lift / active scale);
+ * 徽章带状态圆点;骨架屏 shimmer;数字滚动(Ticker 组件配合)。
+ * 类名与 v1 兼容:16 个页面无需改逻辑即可整体升级。
  */
 
 @theme {
-  /* 品牌绿(Fernly accent 系) */
+  /* 品牌绿 */
   --color-accent: #1d7347;        /* 主绿:按钮/激活态 */
   --color-accent-strong: #175f3a; /* hover 深绿 */
   --color-accent-soft: #e9f3ec;   /* 浅绿底:激活导航/表头 tint */
   --color-accent-line: #cfe3d6;   /* 绿描边:聚焦环/分隔 */
-  --color-canvas: #f6f7f4;        /* 页面暖底(替代 slate-100 冷灰) */
+  --color-canvas: #f7f7f5;        /* 页面暖底 */
+
+  /* 深色森林侧栏 */
+  --color-forest: #0d1f14;
+  --color-forest-2: #12291a;
+  --color-forest-line: #24402f;
 }
 
 @layer base {
   body {
     @apply bg-canvas text-slate-800 antialiased;
-    font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    font-feature-settings: 'cv02', 'cv03', 'cv04';
   }
+  ::selection { background: var(--color-accent-line); }
 }
 
 @layer components {
-  /* 桌面外壳 */
+  /* ============ 桌面外壳 ============ */
   .shell { @apply flex min-h-screen; }
-  .sidebar { @apply w-60 shrink-0 border-r border-slate-200/70 bg-white; }
-  .sidebar-brand { @apply flex h-16 items-center gap-2.5 border-b border-slate-100 px-5 text-[15px] font-semibold tracking-tight text-slate-900; }
+
+  /* 深色侧栏:森林绿黑,细发丝分隔 */
+  .sidebar {
+    @apply w-60 shrink-0 flex-col;
+    background: linear-gradient(180deg, var(--color-forest-2) 0%, var(--color-forest) 100%);
+    color: rgb(255 255 255 / 0.92);
+  }
+  .sidebar-brand {
+    @apply flex h-16 shrink-0 items-center gap-2.5 px-5 text-[15px] font-semibold tracking-tight text-white;
+    border-bottom: 1px solid var(--color-forest-line);
+  }
   .sidebar-brand-mark {
-    @apply flex h-8 w-8 items-center justify-center rounded-xl text-sm font-bold text-white;
-    background: linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-strong) 100%);
-    box-shadow: 0 2px 6px rgb(29 115 71 / 0.35);
+    @apply flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white;
+    background: linear-gradient(135deg, #2ea36a 0%, #1d7347 60%, #14532d 100%);
+    box-shadow: 0 2px 8px rgb(46 163 106 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.25);
   }
-  .sidebar-nav { @apply flex flex-col gap-0.5 p-3; }
-  .sidebar-operator { @apply flex flex-col gap-1.5 border-t border-slate-100 p-3; }
+  .sidebar-group { @apply px-3 pt-4 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/35; }
+  .sidebar-nav { @apply flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-3; }
+  .sidebar-operator {
+    @apply flex flex-col gap-2 p-3;
+    border-top: 1px solid var(--color-forest-line);
+    background: rgb(0 0 0 / 0.18);
+  }
   .navlink {
-    @apply flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition-colors;
-    &:hover { @apply bg-slate-50 text-slate-900; }
-    &.active { @apply bg-accent-soft font-semibold text-accent; }
+    @apply relative flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-white/65 transition-all duration-150;
+    &:hover { @apply bg-white/8 text-white; }
+    &.active {
+      @apply bg-white/10 font-semibold text-white;
+      box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+    }
+    /* 活跃指示条:左侧绿色光条 */
+    &.active::before {
+      content: '';
+      @apply absolute left-0 top-1/2 h-4 w-1 -translate-y-1/2 rounded-r-full;
+      background: #2ea36a;
+      box-shadow: 0 0 6px rgb(46 163 106 / 0.8);
+    }
   }
-  .navlink-icon { @apply flex h-5 w-5 items-center justify-center text-slate-400 [&.active]:text-accent; }
-  .content { @apply flex-1 min-w-0 px-8 py-8; }
+  .navlink-icon { @apply flex h-5 w-5 items-center justify-center text-white/40; }
+
+  .content { @apply min-w-0 flex-1 px-8 py-8; }
   .page-head { @apply mb-6 flex items-start justify-between gap-4; }
-  .page-title { @apply text-xl font-semibold tracking-tight text-slate-900; }
+  .page-title { @apply text-[22px] font-semibold leading-tight tracking-tight text-slate-900; }
   .page-sub { @apply mt-1 text-sm text-slate-500; }
 
-  /* bento 卡片:大圆角 + 细边 + 无重投影 */
-  .card { @apply rounded-2xl border border-slate-200/80 bg-white; }
-  .card-pad { @apply p-5; }
-  .card-hover { @apply transition-shadow hover:shadow-[0_4px_16px_rgb(15_23_42/0.06)]; }
+  /* 页面淡入 */
+  .page-fade { animation: pageFade 0.28s ease both; }
+  @keyframes pageFade {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
 
-  /* 表格 */
-  .table-wrap { @apply overflow-x-auto rounded-2xl border border-slate-200/80 bg-white; }
+  /* ============ bento 卡片:细边 + 分层柔影,hover 微浮起 ============ */
+  .card {
+    @apply rounded-2xl border border-black/5 bg-white;
+    box-shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 2px 8px rgb(16 24 40 / 0.03);
+  }
+  .card-pad { @apply p-5; }
+  .card-hover {
+    @apply transition-all duration-200;
+    &:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 6px rgb(16 24 40 / 0.04), 0 12px 24px rgb(16 24 40 / 0.08);
+    }
+  }
+
+  /* ============ 表格 ============ */
+  .table-wrap {
+    @apply overflow-x-auto rounded-2xl border border-black/5 bg-white;
+    box-shadow: 0 1px 2px rgb(16 24 40 / 0.04);
+  }
   .table { @apply w-full border-collapse text-sm; }
   .table thead th {
-    @apply border-b border-slate-200/80 bg-slate-50/60 px-3.5 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500;
+    @apply border-b border-black/5 bg-slate-50/80 px-3.5 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400;
   }
-  .table tbody td { @apply border-b border-slate-100 px-3.5 py-2.5 text-slate-700; }
+  .table tbody td { @apply border-b border-black/[0.04] px-3.5 py-2.5 text-slate-700 transition-colors; }
   .table tbody tr:last-child td { @apply border-b-0; }
-  .table tbody tr:hover td { @apply bg-accent-soft/50; }
+  .table tbody tr:hover td { @apply bg-accent-soft/40; }
   .table .num { @apply text-right tabular-nums; }
 
-  /* 按钮 */
+  /* ============ 按钮:150ms 微交互,active 轻压 ============ */
   .btn-primary {
-    @apply inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium text-white transition-all duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+    background: linear-gradient(135deg, #218050 0%, var(--color-accent) 100%);
+    box-shadow: 0 1px 2px rgb(16 24 40 / 0.1), inset 0 1px 0 rgb(255 255 255 / 0.15);
+    &:hover:not(:disabled) { filter: brightness(1.06); box-shadow: 0 2px 6px rgb(29 115 71 / 0.35); }
   }
   .btn-secondary {
-    @apply inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition-all duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+    box-shadow: 0 1px 2px rgb(16 24 40 / 0.04);
+    &:hover:not(:disabled) { @apply border-slate-300 bg-slate-50 text-slate-900; }
   }
   .btn-danger {
-    @apply inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2 text-sm font-medium text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2 text-sm font-medium text-red-600 transition-all duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+    &:hover:not(:disabled) { @apply border-red-300 bg-red-50; }
   }
   .btn-ghost {
-    @apply inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition-all duration-150 hover:bg-slate-100 hover:text-slate-900 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
   }
 
-  /* 表单 */
-  .input { @apply rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 transition-shadow focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-line; }
+  /* ============ 表单 ============ */
+  .input {
+    @apply rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 transition-all duration-150 placeholder-slate-400;
+    box-shadow: 0 1px 2px rgb(16 24 40 / 0.04);
+    &:hover { @apply border-slate-300; }
+    &:focus { @apply border-accent outline-none; box-shadow: 0 0 0 3px var(--color-accent-line); }
+  }
   .label { @apply text-xs font-medium text-slate-600; }
   .field { @apply flex flex-col gap-1.5; }
-  .toolbar { @apply mb-5 flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200/80 bg-white p-4; }
+  .toolbar {
+    @apply mb-5 flex flex-wrap items-end gap-3 rounded-2xl border border-black/5 bg-white p-4;
+    box-shadow: 0 1px 2px rgb(16 24 40 / 0.04);
+  }
 
-  /* 徽章(状态 tinted pill) */
-  .badge { @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium; }
+  /* ============ 徽章:状态 tinted pill + 状态圆点 ============ */
+  .badge { @apply inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium; }
+  .badge::before {
+    content: '';
+    @apply h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-70;
+  }
   .badge-blue   { @apply bg-blue-50 text-blue-700; }
   .badge-green  { @apply bg-accent-soft text-accent; }
   .badge-amber  { @apply bg-amber-50 text-amber-700; }
@@ -90,9 +162,13 @@
   .badge-slate  { @apply bg-slate-100 text-slate-600; }
   .badge-violet { @apply bg-violet-50 text-violet-700; }
 
-  /* 指标卡(bento 单格) */
-  .metric-card { @apply rounded-2xl border border-slate-200/80 bg-white p-5; }
-  .metric-value { @apply mt-1.5 text-3xl font-semibold tabular-nums tracking-tight text-slate-900; }
+  /* ============ 指标卡(bento 单格):左上角渐变描边顶部 ============ */
+  .metric-card {
+    @apply relative rounded-2xl border border-black/5 bg-white p-5 transition-all duration-200;
+    box-shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 2px 8px rgb(16 24 40 / 0.03);
+    &:hover { transform: translateY(-2px); box-shadow: 0 4px 6px rgb(16 24 40 / 0.04), 0 12px 24px rgb(16 24 40 / 0.08); }
+  }
+  .metric-value { @apply mt-1.5 text-[32px] font-semibold leading-none tabular-nums tracking-tight text-slate-900; }
   .metric-unit { @apply ml-1 text-sm font-normal text-slate-500; }
   .metric-icon {
     @apply flex h-9 w-9 items-center justify-center rounded-xl;
@@ -100,7 +176,31 @@
     color: var(--color-accent);
   }
 
-  /* 登录/注册:左右分屏 */
+  /* ============ 骨架屏 shimmer ============ */
+  .skeleton {
+    @apply relative overflow-hidden rounded-lg bg-slate-100;
+    &::after {
+      content: '';
+      @apply absolute inset-0;
+      background: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.7) 50%, transparent 100%);
+      animation: shimmer 1.4s infinite;
+    }
+  }
+  @keyframes shimmer {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(100%); }
+  }
+
+  /* ============ 渐变品牌横幅(dashboard hero) ============ */
+  .hero-band {
+    @apply relative overflow-hidden rounded-2xl px-6 py-5 text-white;
+    background:
+      radial-gradient(ellipse 70% 90% at 85% 20%, rgb(255 255 255 / 0.12) 0%, transparent 55%),
+      linear-gradient(120deg, #1d7347 0%, #14532d 70%, #0c3f24 100%);
+    box-shadow: 0 4px 16px rgb(20 83 45 / 0.25);
+  }
+
+  /* ============ 登录/注册:左右分屏 ============ */
   .auth-split { @apply grid min-h-screen grid-cols-1 lg:grid-cols-[5fr_7fr]; }
   .auth-brand {
     @apply relative hidden flex-col justify-between overflow-hidden p-10 text-white lg:flex;
@@ -109,6 +209,10 @@
       radial-gradient(ellipse 60% 50% at 80% 90%, rgb(255 255 255 / 0.08) 0%, transparent 55%),
       linear-gradient(160deg, #1d7347 0%, #14532d 55%, #0c3f24 100%);
   }
-  .auth-pane { @apply flex items-center justify-center p-8; }
-  .auth-card { @apply w-full max-w-sm rounded-2xl border border-slate-200/80 bg-white p-8 shadow-[0_8px_30px_rgb(15_23_42/0.06)]; }
+  .auth-pane { @apply flex items-center justify-center bg-canvas p-8; }
+  .auth-card {
+    @apply w-full max-w-sm rounded-2xl border border-black/5 bg-white p-8;
+    box-shadow: 0 4px 6px rgb(16 24 40 / 0.04), 0 16px 40px rgb(16 24 40 / 0.08);
+    animation: pageFade 0.28s ease both;
+  }
 }

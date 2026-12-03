@@ -4,6 +4,8 @@ import { getReconcileActivity, getReconcileBacklog, listTasks } from '../api/cli
 import { useInterval } from '../lib/useInterval';
 import { ReconcileDecision, ReclaimableShard, Task } from '../api/types';
 import Pager from '../components/Pager';
+import { Scale } from 'lucide-react';
+import { PageHeader } from '../components/ui';
 
 const PAGE_SIZE = 20;
 
@@ -62,18 +64,15 @@ export default function ReconcilePage() {
 
   return (
     <div>
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">对账</h1>
-          <p className="page-sub">对账器决策留痕 —— 当前待回收积压明细与最近决策流水（append-only reconcile_decision）</p>
-        </div>
-        <div className="flex gap-2">
-          <button type="button" className={`btn ${view === 'backlog' ? 'btn-primary' : 'btn-secondary'}`}
-            onClick={() => switchView('backlog')}>积压</button>
-          <button type="button" className={`btn ${view === 'activity' ? 'btn-primary' : 'btn-secondary'}`}
-            onClick={() => switchView('activity')}>流水</button>
-        </div>
-      </div>
+      <PageHeader icon={Scale} title="对账" sub="对账器决策留痕 —— 当前待回收积压明细与最近决策流水（append-only reconcile_decision）"
+        actions={
+          <div className="flex gap-2">
+            <button type="button" className={`btn ${view === 'backlog' ? 'btn-primary' : 'btn-secondary'}`}
+              onClick={() => switchView('backlog')}>积压</button>
+            <button type="button" className={`btn ${view === 'activity' ? 'btn-primary' : 'btn-secondary'}`}
+              onClick={() => switchView('activity')}>流水</button>
+          </div>
+        } />
 
       {err && <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{err}</div>}
 

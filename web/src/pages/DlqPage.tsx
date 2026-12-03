@@ -4,6 +4,8 @@ import { useInterval } from '../lib/useInterval';
 import { DlqRow, Task } from '../api/types';
 import StatusBadge from '../components/StatusBadge';
 import Pager from '../components/Pager';
+import { TriangleAlert } from 'lucide-react';
+import { PageHeader } from '../components/ui';
 
 const PAGE_SIZE = 20;
 
@@ -66,13 +68,8 @@ export default function DlqPage() {
 
   return (
     <div>
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">DLQ（死信队列）</h1>
-          <p className="page-sub">重试耗尽并标记死信的分片，可手动重放出队</p>
-        </div>
-        {total > 0 && <div className="text-sm text-slate-500">{total} 条死信</div>}
-      </div>
+      <PageHeader icon={TriangleAlert} title="DLQ（死信队列）" sub="重试耗尽并标记死信的分片，可手动重放出队"
+        actions={total > 0 ? <span className="text-sm text-slate-500">{total} 条死信</span> : undefined} />
 
       {err && <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{err}</div>}
 

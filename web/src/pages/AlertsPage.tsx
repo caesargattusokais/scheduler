@@ -6,6 +6,8 @@ import Pager from '../components/Pager';
 import { listAlertEpisodes, listAlertHistory } from '../api/client';
 import { AlertEpisodeView, Page } from '../api/types';
 import { useInterval } from '../lib/useInterval';
+import { Zap } from 'lucide-react';
+import { PageHeader } from '../components/ui';
 
 /** 规则 id → 人话标题(镜像 NotificationsPage KIND_LABELS 常量映射;未知回落原文)。 */
 const RULE_LABELS: Record<string, { text: string; cls: string }> = {
@@ -84,13 +86,8 @@ export default function AlertsPage() {
 
   return (
     <div>
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">告警</h1>
-          <p className="page-sub">治理·健康 landing —— 渲染后端 AlertEngine 推出的告警 episode(活动 triage + 已解决历史),逐条可下钻</p>
-        </div>
-        {checkedAt && <div className="text-xs text-slate-400">检测于 {checkedAt.toLocaleTimeString()}</div>}
-      </div>
+      <PageHeader icon={Zap} title="告警" sub="治理·健康 landing —— 渲染后端 AlertEngine 推出的告警 episode(活动 triage + 已解决历史),逐条可下钻"
+        actions={checkedAt ? <span className="text-xs text-slate-400">检测于 {checkedAt.toLocaleTimeString()}</span> : undefined} />
 
       {(activeErr || historyErr) && (
         <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{activeErr ?? historyErr}</div>
