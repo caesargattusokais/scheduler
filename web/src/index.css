@@ -146,6 +146,11 @@
   }
   .card-foot-ink { border-color: rgb(255 255 255 / 0.14); }
 
+  /* 抽屉/分组卡里的小节标题:全大写小字 + 发丝线,替代彩色小标题 */
+  .section-label {
+    @apply text-[10.5px] font-semibold uppercase tracking-[0.12em] text-stone-400;
+  }
+
   /* ============ 分段控件(药丸) ============ */
   .seg {
     @apply inline-flex items-center gap-0.5 rounded-full p-[3px];

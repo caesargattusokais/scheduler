@@ -2,6 +2,7 @@
 // 共享 UI 原语(21st.dev shadcn 系美学):Ticker 数字滚动、PageHeader 页头、
 // EmptyState 空态、Skeleton 骨架屏。纯视觉组件,不触任何业务逻辑。
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { LucideIcon } from 'lucide-react';
 
 /** 数字滚动:值变化时用 rAF 在 400ms 内从旧值滑到新值(21st.dev Number Ticker 风)。 */
@@ -100,7 +101,9 @@ export function Drawer({ open, onClose, title, sub, footer, children, width = '5
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
   if (!open) return null;
-  return (
+  // Portal 到 body:main.content.page-fade 带 transform,会创建 containing block,
+  // 让 fixed 抽屉相对 main(而非视口)定位 —— footer 被长内容顶到屏幕外。挂到 body 彻底绕开。
+  return createPortal(
     <div className="fixed inset-0 z-50 flex justify-end bg-stone-900/35" onClick={onClose}>
       <div className="flex h-full w-full flex-col bg-canvas shadow-[-8px_0_36px_rgb(16_24_40/0.14)]"
         style={{ maxWidth: width }} onClick={(e) => e.stopPropagation()}>
@@ -115,7 +118,8 @@ export function Drawer({ open, onClose, title, sub, footer, children, width = '5
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
         {footer && <div className="border-t border-[color:var(--color-hairline)] bg-white px-6 py-3">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
