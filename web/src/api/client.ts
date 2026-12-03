@@ -11,7 +11,9 @@ import type {
   DagDetail,
   DagRun,
   DagRunNode,
+  DlqBulkResult,
   DlqRow,
+  DlqSummary,
   Execution,
   ExecutionDetail,
   ExecutionSlo,
@@ -201,6 +203,16 @@ export interface ListDlqParams {
 }
 export const getDlq = (p: ListDlqParams = {}): Promise<Page<DlqRow>> =>
   req<Page<DlqRow>>(`/api/v1/executions/dlq${qstr(p)}`);
+
+/** DLQ 聚合快照:总量 + 按任务 + 按归一化根因 + 最早一条。治理页头部用,一次请求替代逐页翻表。 */
+export const getDlqSummary = (): Promise<DlqSummary> =>
+  req<DlqSummary>('/api/v1/executions/dlq/summary');
+
+/** 批量重排死信:一次处置一整组(上限 200)。非死信/已被他人处置的 id 静默跳过,重复点同一组幂等。 */
+export const requeueDlqBatch = (shardIds: number[]): Promise<DlqBulkResult> =>
+  req<DlqBulkResult>('/api/v1/executions/dlq/requeue', {
+    method: 'POST', body: JSON.stringify({ shardIds }),
+  });
 
 export const requeueShard = (shardId: number) =>
   req<Shard>(`/api/v1/executions/shards/${shardId}/requeue`, { method: 'POST' });
