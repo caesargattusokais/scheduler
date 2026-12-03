@@ -3,6 +3,7 @@ import dev.scheduler.core.Execution;
 import dev.scheduler.core.ExecutionStatus;
 import dev.scheduler.core.Shard;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -175,6 +176,14 @@ public interface ShardRepository {
   /** 死信分片重排回队:FAILED → DUE 并重置 attempt/next_retry_at/dead_letter(+DUE outcome),replay_count 自增。
    *  CAS on status='FAILED':0 行=竞态/非 FAILED → 返回 false。 */
   boolean requeueShard(long shardId);
+
+  /** DLQ 聚合快照(治理页头部):总量 + 按任务分布 + 按归一化根因分布 + 最早一条。一次三查,读多写少。 */
+  DlqSummary dlqSummary();
+
+  /** 批量重排死信(一次点击处置一整组同因分片):仅对仍为 FAILED 且 dead_letter 的分片生效,
+   *  返回真正重排成功的 shardId(顺序不保证)。非死信/已被竞态改状态的 id 静默跳过 ——
+   *  批量操作幂等,重复点同一组不会重复计数。 */
+  List<Long> requeueDeadLetterShards(Collection<Long> shardIds);
 
   /** DLQ 自动重放候选:可自动重放的死信分片(FAILED 且 dead_letter,属 enabled AND NOT paused 且 dlq_max_replays>0 的任务),
    *  按 id 升序,供 leader 门控重放循环逐片决定 requeue(未超限)或弃(超限)。 */
