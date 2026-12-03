@@ -5,6 +5,7 @@ import dev.scheduler.core.ExecutionStatus;
 import dev.scheduler.core.IdempotencyKeys;
 import dev.scheduler.core.Shard;
 import dev.scheduler.core.TargetType;
+import dev.scheduler.persistence.DlqSummary;
 import dev.scheduler.persistence.ExecutionRepository;
 import dev.scheduler.persistence.ShardRepository;
 import dev.scheduler.persistence.TaskRef;
@@ -29,6 +30,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -164,6 +166,50 @@ public class ExecutionController {
     auditor.record(current.get(), "shard.requeue", TargetType.SHARD, shardId, Map.of(), null, shardBefore(s));
     return ResponseEntity.ok(
         shards.findShard(shardId).orElseThrow(() -> notFound("shard " + shardId)));
+  }
+
+  /** 单次批量重排的硬上限:一次点击最多处置 200 条。队列可能上千条,但不给「一键清空」——
+   *  同一根因未修时批量重放只会把分片再刷一轮失败,分批处置逼着人先看一眼原因。 */
+  private static final int DLQ_BULK_MAX = 200;
+
+  /** 批量重排请求(显式 id 列表,不按「任务全部」隐式选择:处置范围必须与屏幕上看到的一致)。 */
+  public record DlqBulkRequeueRequest(List<Long> shardIds) {}
+
+  /** 批量重排结果:真正重排的条数 + 被守卫跳过的条数(竞态/已被他人处置/已非死信)。 */
+  public record DlqBulkRequeueResult(int requeued, int skipped) {}
+
+  /** DLQ 聚合快照(治理页头部):谁在吐、什么根因、积压多久。只读,不做权限区分。 */
+  @GetMapping("/dlq/summary")
+  public DlqSummary dlqSummary() {
+    return shards.dlqSummary();
+  }
+
+  /**
+   * 批量重排死信:一次点击把屏幕上这一组同因分片全部放回队列。
+   *
+   * <p>为什么需要它:死信往往成百上千条同根因,逐条点「重放出队」在实际运维里等于没做处置能力。
+   * 但也不提供无限量清空 —— 上限 {@value #DLQ_BULK_MAX} 条,且只对仍在死信态的分片生效(CAS 在仓储层),
+   * 重复点击同一组幂等。</p>
+   *
+   * <p>审计记一条(dlq.bulk_requeue,target=NONE):批量动作没有单一资源可归属,
+   * meta 里带条数与前 20 个 shardId 供事后追查。</p>
+   */
+  @PostMapping("/dlq/requeue")
+  public DlqBulkRequeueResult bulkRequeue(@RequestBody(required = false) DlqBulkRequeueRequest body) {
+    List<Long> ids = body == null ? null : body.shardIds();
+    if (ids == null || ids.isEmpty()) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "shardIds 不能为空");
+    }
+    if (ids.size() > DLQ_BULK_MAX) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+          "单次最多重排 " + DLQ_BULK_MAX + " 条,请分批处置(本次 " + ids.size() + " 条)");
+    }
+    List<Long> done = shards.requeueDeadLetterShards(ids);
+    int skipped = ids.size() - done.size();
+    auditor.record(current.get(), "dlq.bulk_requeue", TargetType.NONE, 0L,
+        Map.of("requested", ids.size(), "requeued", done.size(), "skipped", skipped,
+            "shardIds", done.stream().limit(20).toList()));
+    return new DlqBulkRequeueResult(done.size(), skipped);
   }
 
   /** E2-B 卡死视图:属主仍 ALIVE 但已超运行预算的 RUNNING 分片(只读观测;运维判「慢 vs 真卡」+ 触发强制放弃)。

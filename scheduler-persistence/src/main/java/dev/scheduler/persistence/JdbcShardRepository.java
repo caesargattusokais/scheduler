@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -603,6 +604,83 @@ public class JdbcShardRepository implements ShardRepository {
       }
     });
     return ok[0];
+  }
+
+  /**
+   * DLQ 聚合快照:总量 / 按任务 / 按归一化根因 / 最早一条。
+   *
+   * <p>根因归一化在 SQL 里做({@code regexp_replace(detail,'[0-9]+','#','g')}):死信日志里的分片号、execution id、
+   * 端口、耗时几乎总是变量,不折叠就永远聚合不出「同一根因」。只取每个分片**最近一次** FAILED outcome
+   * (DISTINCT ON + created_at/id DESC,与 {@link #findFailureDetailsByShardIds} 同口径),避免老日志把新根因淹没。</p>
+   *
+   * <p>三查不合成一个 CTE:三个问题各自可走索引,合并反而全表扫。byReason 只留前 8 条 —— 长尾根因单条计数极低,
+   * 摊在页面上只是噪音,超过 8 条的剩余量由「其他」隐含。</p>
+   */
+  @Override public DlqSummary dlqSummary() {
+    long total = countDeathLetterShards(null);
+    List<DlqSummary.TaskBucket> byTask = jdbc.query("""
+        SELECT e.task_id, t.name, count(*) AS n
+        FROM execution_shard s
+        JOIN execution e ON e.id = s.execution_id
+        LEFT JOIN app_task t ON t.id = e.task_id
+        WHERE s.status='FAILED' AND s.dead_letter
+        GROUP BY e.task_id, t.name
+        ORDER BY n DESC, e.task_id""",
+        (rs, i) -> new DlqSummary.TaskBucket(rs.getLong(1), rs.getString(2), rs.getLong(3)));
+    List<DlqSummary.ReasonBucket> byReason = jdbc.query("""
+        WITH dead AS (
+          SELECT s.id FROM execution_shard s WHERE s.status='FAILED' AND s.dead_letter
+        ), latest AS (
+          SELECT DISTINCT ON (o.shard_id) o.shard_id, o.detail
+          FROM execution_shard_outcome o JOIN dead d ON d.id = o.shard_id
+          WHERE o.status = 'FAILED'
+          ORDER BY o.shard_id, o.created_at DESC, o.id DESC
+        )
+        SELECT left(regexp_replace(coalesce(detail, '(无失败详情)'), '[0-9]+', '#', 'g'), 160) AS reason,
+               count(*) AS n
+        FROM latest
+        GROUP BY 1
+        ORDER BY n DESC, reason
+        LIMIT 8""",
+        (rs, i) -> new DlqSummary.ReasonBucket(rs.getString(1), rs.getLong(2)));
+    // 积压起点取 finished_at(分片被判死的时刻);异常数据里偶有 finished_at 缺失,
+    // 退到 started_at/queued_at —— 宁可少报几秒,也不要让「最早一条」突然变 null 让页头空掉。
+    Instant oldestAt = jdbc.queryForObject(
+        "SELECT min(coalesce(finished_at, started_at, queued_at))"
+            + " FROM execution_shard WHERE status='FAILED' AND dead_letter",
+        Instant.class);
+    return new DlqSummary(total, byTask, byReason, oldestAt);
+  }
+
+  /**
+   * 批量重排死信:一条 UPDATE 处置整组同因分片,而不是前端循环打 N 个单条请求。
+   *
+   * <p>守卫放在 WHERE 里({@code status='FAILED' AND dead_letter}):批量点击前后若有分片被自动重放循环或别人先处置了,
+   * 这里静默跳过,不会把已经在跑的分片重新洗回 DUE(那会让同一个分片被两份租约跑)。RETURNING 拿回真正命中的 id,
+   * 调用方据此记审计、算 skipped。DUE outcome 同事务补写,保持与 {@link #requeueShard} 相同的历史语义。</p>
+   */
+  @Override public List<Long> requeueDeadLetterShards(Collection<Long> shardIds) {
+    if (shardIds == null || shardIds.isEmpty()) return List.of();
+    List<Long> ids = List.copyOf(new LinkedHashSet<>(shardIds));
+    String in = String.join(",", Collections.nCopies(ids.size(), "?"));
+    List<Long> done = new ArrayList<>();
+    Object[] args = ids.toArray();
+    tx.executeWithoutResult(s -> {
+      List<Long> hit = jdbc.query(
+          "UPDATE execution_shard SET status='DUE', attempt=0, next_retry_at=NULL, dead_letter=false,"
+              + " cancel_requested=false, replay_count=replay_count+1, queued_at=now()"
+              + " WHERE id IN (" + in + ") AND status='FAILED' AND dead_letter"
+              + " RETURNING id",
+          (rs, i) -> rs.getLong(1), args);
+      if (!hit.isEmpty()) {
+        String hitIn = String.join(",", Collections.nCopies(hit.size(), "?"));
+        jdbc.update("INSERT INTO execution_shard_outcome (shard_id, status, detail)"
+            + " SELECT id, 'DUE', 'requeue' FROM execution_shard WHERE id IN (" + hitIn + ")",
+            hit.toArray());
+      }
+      done.addAll(hit);
+    });
+    return done;
   }
 
   @Override public List<DlqReplayCandidate> findDlqReplayCandidates(int limit) {

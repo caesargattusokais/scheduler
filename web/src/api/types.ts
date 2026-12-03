@@ -67,6 +67,23 @@ export interface DlqRow extends Shard {
   failureDetail: string | null;
 }
 
+/**
+ * DLQ 聚合快照:治理页头部的三个问题 —— 谁在吐(byTask)、同一根因占多少(byReason)、最早积压多久(oldestAt)。
+ * byReason.reason 已由后端归一化(数字折叠成 #),只作展示摘要,不能回查原始日志。
+ */
+export interface DlqSummary {
+  total: number;
+  byTask: Array<{ taskId: number; taskName: string | null; count: number }>;
+  byReason: Array<{ reason: string; count: number }>;
+  oldestAt: string | null;
+}
+
+/** 批量重排结果:真正重排的条数 + 被守卫跳过的条数(竞态/已非死信)。 */
+export interface DlqBulkResult {
+  requeued: number;
+  skipped: number;
+}
+
 /** 卡死分片行(E2-B 独立视图):属主 worker 仍 ALIVE 但已超过任务运行预算的 RUNNING 分片。 */
 export interface StuckRow {
   shardId: number;

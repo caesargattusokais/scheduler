@@ -1730,6 +1730,96 @@ class ApiIntegrationTest {
     jdbc.update("UPDATE execution_shard SET status='SUCCESS', worker_id='w-demo' WHERE id=?", shardId);
   }
 
+  /**
+   * DLQ 聚合快照:总量 / 按任务 / 按归一化根因 / 最早一条。
+   * 关键断言是**归一化**:死信日志里的分片号、execution id 是变量,若不折叠成 #,
+   * 同一根因会被拆成 N 个桶,治理页就退化成"一堆只出现一次的原因"。
+   */
+  @Test
+  void dlqSummary_groupsByTaskAndNormalizedReason() throws Exception {
+    long id = postTask("dlq-summary-task");
+    Shard s1 = seedDeadLetter(id);
+    Shard s2 = seedDeadLetter(id);
+    Shard s3 = seedDeadLetter(id);
+    // 两条同根因(仅数字不同)+ 一条异根因
+    jdbc.update("INSERT INTO execution_shard_outcome (shard_id, status, detail) VALUES (?, 'FAILED', ?)",
+        s1.id(), "shard 1 of exec 51 failed: handler not registered");
+    jdbc.update("INSERT INTO execution_shard_outcome (shard_id, status, detail) VALUES (?, 'FAILED', ?)",
+        s2.id(), "shard 2 of exec 87 failed: handler not registered");
+    jdbc.update("INSERT INTO execution_shard_outcome (shard_id, status, detail) VALUES (?, 'FAILED', ?)",
+        s3.id(), "timeout after 300s");
+
+    mvc.perform(get("/api/v1/executions/dlq/summary"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.total").value(3))
+        .andExpect(jsonPath("$.byTask", hasSize(1)))
+        .andExpect(jsonPath("$.byTask[0].taskId").value((int) id))
+        .andExpect(jsonPath("$.byTask[0].taskName").value("dlq-summary-task"))
+        .andExpect(jsonPath("$.byTask[0].count").value(3))
+        // 两条数字不同的日志必落进同一个根因桶
+        .andExpect(jsonPath("$.byReason[0].count").value(2))
+        .andExpect(jsonPath("$.byReason[0].reason")
+            .value("shard # of exec # failed: handler not registered"))
+        .andExpect(jsonPath("$.byReason[1].count").value(1))
+        .andExpect(jsonPath("$.oldestAt").exists());
+  }
+
+  /**
+   * 批量重排:一次点击处置整组同因死信。
+   * 守卫要盯两件事 —— ① 非死信分片(哪怕仍在 FAILED)不能被顺手洗回队列;
+   * ② 重复点同一组幂等(requeued=0,不会把已在跑的分片重洗)。
+   */
+  @Test
+  void dlqBulkRequeue_requeuesOnlyDeadLetterAndIsIdempotent() throws Exception {
+    long id = postTask("dlq-bulk-task");
+    Shard a = seedDeadLetter(id);
+    Shard b = seedDeadLetter(id);
+    // 仍在 FAILED 但未标死信(例如还能自动重试)→ 不属于批量重排范围
+    long parentId = shards.createParentWithShards(id, "bulk-p:" + System.nanoTime(), 1).id();
+    long liveId = shards.findShards(parentId).get(0).id();
+    jdbc.update("UPDATE execution_shard SET status='FAILED' WHERE id=?", liveId);
+
+    String body = "{\"shardIds\":[" + a.id() + "," + b.id() + "," + liveId + "]}";
+    mvc.perform(post("/api/v1/executions/dlq/requeue")
+            .contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.requeued").value(2))
+        .andExpect(jsonPath("$.skipped").value(1));
+
+    assertEquals("DUE", jdbc.queryForObject(
+        "SELECT status FROM execution_shard WHERE id=?", String.class, a.id()));
+    assertEquals(Boolean.FALSE, jdbc.queryForObject(
+        "SELECT dead_letter FROM execution_shard WHERE id=?", Boolean.class, a.id()));
+    assertEquals(1, jdbc.queryForObject(
+        "SELECT count(*) FROM execution_shard_outcome WHERE shard_id=? AND status='DUE' AND detail='requeue'",
+        Integer.class, a.id()), "批量重排也要补写 DUE outcome,与单条重排同语义");
+
+    // 幂等:同一组再点一次,已非死信 → 全部跳过
+    mvc.perform(post("/api/v1/executions/dlq/requeue")
+            .contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.requeued").value(0))
+        .andExpect(jsonPath("$.skipped").value(3));
+
+    // 审计:批量动作用 target=none 记一条,meta 里带条数
+    assertEquals(2, jdbc.queryForObject(
+        "SELECT count(*) FROM app_audit WHERE action='dlq.bulk_requeue'", Integer.class));
+    assertEquals(1, jdbc.queryForObject(
+        "SELECT count(*) FROM app_audit WHERE action='dlq.bulk_requeue'"
+            + " AND meta->>'requeued' = '2'", Integer.class));
+
+    // 空列表 / 超上限 → 400(不给「一键清空」)
+    mvc.perform(post("/api/v1/executions/dlq/requeue")
+            .contentType(MediaType.APPLICATION_JSON).content("{\"shardIds\":[]}"))
+        .andExpect(status().isBadRequest());
+    StringBuilder tooMany = new StringBuilder("{\"shardIds\":[");
+    for (int i = 0; i < 201; i++) tooMany.append(i == 0 ? "" : ",").append(900000 + i);
+    tooMany.append("]}");
+    mvc.perform(post("/api/v1/executions/dlq/requeue")
+            .contentType(MediaType.APPLICATION_JSON).content(tooMany.toString()))
+        .andExpect(status().isBadRequest());
+  }
+
   /** DLQ 治理:每任务自动重放上限的读/写(缺省 0);负数 → 400,任务不存在 → 404。 */
   @Test
   void taskDlqReplays_setAndGet_roundTripAndValidation() throws Exception {
