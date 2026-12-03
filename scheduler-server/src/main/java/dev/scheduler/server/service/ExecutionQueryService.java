@@ -10,6 +10,7 @@ import dev.scheduler.server.web.Paging;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -18,6 +19,14 @@ import org.springframework.jdbc.core.RowMapper;
 
 /** 执行读取服务:承载 GET /executions 的原生 SQL 查询与行映射,以及详情(父 header + 其 shard)。只读,无行为改动。 */
 public class ExecutionQueryService {
+
+  /** 执行页的聚合快照:总量、近 24h 量、按状态分布、热点任务 top6。
+   *  三次简单聚合而非一次 CTE:12k 行量级下差异可忽略,但 SQL 可读且与 list() 共用同一张父表口径。 */
+  public record ExecutionSummary(long total, long last24h, Map<String, Long> byStatus,
+                                 List<TaskStat> byTask) {}
+
+  /** 热点任务:执行数 top N(供 hero 的「谁在占执行量」堆叠条)。 */
+  public record TaskStat(long taskId, long count) {}
 
   private final JdbcTemplate jdbc;
   private final ExecutionRepository executions;
@@ -65,6 +74,21 @@ public class ExecutionQueryService {
     Long total = jdbc.queryForObject(cnt.toString(), Long.class, cntArgs.toArray());
     return new Page<>(jdbc.query(sql.toString(), ROW, args.toArray()),
         total == null ? 0 : total, p.offset(), p.limit());
+  }
+
+  /** 执行页聚合快照。状态计数用 LinkedHashMap 保序(按条数降序),前端据此直接画分布条,不再自己排序。 */
+  public ExecutionSummary summary() {
+    long total = jdbc.queryForObject("SELECT count(*) FROM execution", Long.class);
+    long last24h = jdbc.queryForObject(
+        "SELECT count(*) FROM execution WHERE started_at >= now() - interval '24 hours'", Long.class);
+    Map<String, Long> byStatus = new LinkedHashMap<>();
+    jdbc.query("SELECT status, count(*) c FROM execution GROUP BY status ORDER BY c DESC, status",
+        (org.springframework.jdbc.core.RowCallbackHandler) rs ->
+            byStatus.put(rs.getString("status"), rs.getLong("c")));
+    List<TaskStat> byTask = jdbc.query(
+        "SELECT task_id, count(*) c FROM execution GROUP BY task_id ORDER BY c DESC, task_id LIMIT 6",
+        (rs, i) -> new TaskStat(rs.getLong("task_id"), rs.getLong("c")));
+    return new ExecutionSummary(total, last24h, byStatus, byTask);
   }
 
   /** 派生控制面展示的父 status:父非终态(DUE/RUNNING)且 ≥1 RUNNING shard → 读作 RUNNING。读取只映射,不写库。 */

@@ -1730,6 +1730,25 @@ class ApiIntegrationTest {
     jdbc.update("UPDATE execution_shard SET status='SUCCESS', worker_id='w-demo' WHERE id=?", shardId);
   }
 
+  /** 执行页快照:总量/近 24h/按状态/热点任务。用一条近 24h SUCCESS 与一条 2 天前 FAILED
+   *  验证时间窗与分桶都不是摆设;测试库里其它用例的存量行只增不减,故断言下限而非精确值。 */
+  @Test
+  void executionSummary_aggregatesStatusAndRecent() throws Exception {
+    long t = seedTaskRow("exec-summary-" + System.nanoTime());
+    long recent = shards.createParentWithShards(t, "exec-sum-recent:" + System.nanoTime(), 1).id();
+    long old = shards.createParentWithShards(t, "exec-sum-old:" + System.nanoTime(), 1).id();
+    jdbc.update("UPDATE execution SET status='SUCCESS', started_at=now(), finished_at=now() WHERE id=?", recent);
+    jdbc.update("UPDATE execution SET status='FAILED', started_at=now() - interval '2 days' WHERE id=?", old);
+
+    mvc.perform(get("/api/v1/executions/summary"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.total").value(org.hamcrest.Matchers.greaterThanOrEqualTo(2)))
+        .andExpect(jsonPath("$.last24h").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)))
+        .andExpect(jsonPath("$.byStatus.SUCCESS").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)))
+        .andExpect(jsonPath("$.byStatus.FAILED").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)))
+        .andExpect(jsonPath("$.byTask.length()").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
+  }
+
   /**
    * DLQ 聚合快照:总量 / 按任务 / 按归一化根因 / 最早一条。
    * 关键断言是**归一化**:死信日志里的分片号、execution id 是变量,若不折叠成 #,
